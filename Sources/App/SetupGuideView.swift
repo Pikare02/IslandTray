@@ -6,6 +6,12 @@ import SwiftUI
 struct SetupGuideView: View {
     @Environment(\.dismiss) private var dismiss
     let model: TrayModel
+    /// Opens with Labs already pushed (the drawer's settings button), so its
+    /// back button leads here.
+    @State var path: [String] = []
+    /// Closes the sheet from Labs when it was opened there. A plain closure,
+    /// not `dismiss`: a destination that reads `dismiss` re-renders forever.
+    var close: (() -> Void)?
 
     @State private var showActivityWhenEmpty = TraySettings().showActivityWhenEmpty
     @State private var hideLockScreenActivity = TraySettings().hideLockScreenActivity
@@ -29,7 +35,7 @@ struct SetupGuideView: View {
     @State private var customColor = Color.accentColor
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 CloudSettingsSection(model: model)
 
@@ -236,6 +242,16 @@ struct SetupGuideView: View {
                 }
             }
             .onAppear { diagnostics = DropDiagnostics.lines }
+            .navigationDestination(for: String.self) { _ in
+                // Reached from the drawer, this is the first thing on screen, so it closes the sheet itself too.
+                LabsSettingsView().toolbar {
+                    if let close {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button(L.s("common.done"), action: close)
+                        }
+                    }
+                }
+            }
             .navigationTitle(L.s("settings.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

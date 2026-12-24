@@ -164,7 +164,6 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         expandButton.isHidden = true
         expandButton.addAction(UIAction { [weak self] _ in
             guard let self else { return }
-            self.feedback(for: KeySpec(label: "", kind: .shift, isFunction: true))
             self.setExpanded(!self.expanded)
         }, for: .touchUpInside)
         view.addSubview(expandButton)
@@ -175,6 +174,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         view.addSubview(clipboard)
         bar.onPick = { [weak self] text in
             guard let self else { return }
+            self.feedback(for: KeySpec(kind: .text(taps: [], cycles: false)))
             self.commit()
             // After a one-syllable hanja pick ("朴준영") go straight on to the rest, and remember the finished name.
             var rest: String?
@@ -443,6 +443,27 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
             repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: false) { [weak self] _ in
                 self?.repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { _ in self?.backspace() }
             }
+        } else if case .clipboard = spec.kind {
+            // Held: straight to the app's clipboard board. A tap shows the cards here.
+            repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
+                guard let self else { return }
+                self.openedApp = true
+                self.feedback(for: spec)
+                self.openApp()
+            }
+        }
+    }
+
+    /// Set once a held clipboard key has opened the app, so lifting the finger does not also show the cards.
+    private var openedApp = false
+
+    /// Keyboards have no `UIApplication.shared`; the one up the responder chain opens the URL.
+    private func openApp() {
+        guard let url = URL(string: "islandtray://clipboard") else { return }
+        var responder: UIResponder? = self
+        while let r = responder {
+            if let app = r as? UIApplication { return app.open(url, options: [:], completionHandler: nil) }
+            responder = r.next
         }
     }
 
@@ -494,6 +515,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
 
     func keyUp(_ spec: KeySpec, flick: Dir?) {
         keyCancelled(spec)
+        if openedApp { openedApp = false; return }
         var keepBar = false
         defer { if !keepBar { showCompletions() }; updateArrowKey(); updateReturnKey() }
 

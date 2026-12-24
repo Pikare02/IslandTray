@@ -3,6 +3,8 @@ import Foundation
 enum LaunchRoute: Equatable {
     case drop
     case drawer
+    /// The keyboard's clipboard key, held.
+    case clipboard
     case launch(UUID)
     /// A tray thumbnail tapped in the island: preview that item.
     case open(UUID)
@@ -21,6 +23,7 @@ enum LaunchRouter {
         switch url.host {
         case "drop": return .drop
         case "drawer": return .drawer
+        case "clipboard": return .clipboard
         case "launch", "open":
             let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
             guard let raw = comps?.queryItems?.first(where: { $0.name == "item" })?.value,
@@ -51,6 +54,7 @@ enum LaunchRouter {
 extension Notification.Name {
     static let openDrawer = Notification.Name("openDrawer")
     static let openTray = Notification.Name("openTray")
+    static let openClipboard = Notification.Name("openClipboard")
     /// `object` is the tray item's UUID.
     static let openTrayItem = Notification.Name("openTrayItem")
 }

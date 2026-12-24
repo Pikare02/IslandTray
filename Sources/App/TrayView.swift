@@ -30,7 +30,7 @@ struct TrayView: View {
     var body: some View {
         TabView(selection: $tab) {
             if appDrawerEnabled {
-                DrawerEditorView(chromeVisible: $drawerChromeVisible)
+                DrawerEditorView(model: model, chromeVisible: $drawerChromeVisible)
                     .tabItem { Label(L.s("drawer.title"), systemImage: "square.grid.3x3") }
                     .tag("drawer")
             }
@@ -142,6 +142,7 @@ struct TrayView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .openTray)) { _ in tab = "tray" }
+        .onReceive(NotificationCenter.default.publisher(for: .openClipboard)) { _ in tab = "clipboard" }
         .onReceive(NotificationCenter.default.publisher(for: .openTrayItem)) { note in
             guard let id = note.object as? UUID else { return }
             tab = "tray"

@@ -70,6 +70,8 @@ struct IslandTrayApp: App {
             NotificationCenter.default.post(name: .openTrayItem, object: id)
         case .external(let url):
             UIApplication.shared.open(url)
+        case .clipboard:
+            NotificationCenter.default.post(name: .openClipboard, object: nil)
         case .drop:
             // The tray face of the island (or a drop) lands on the tray tab.
             NotificationCenter.default.post(name: .openTray, object: nil)

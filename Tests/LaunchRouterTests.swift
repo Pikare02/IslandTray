@@ -4,6 +4,7 @@ import XCTest
 final class LaunchRouterTests: XCTestCase {
     func testRoutes() {
         XCTAssertEqual(LaunchRouter.route(URL(string: "islandtray://drop")!), .drop)
+        XCTAssertEqual(LaunchRouter.route(URL(string: "islandtray://clipboard")!), .clipboard)
         XCTAssertEqual(LaunchRouter.route(URL(string: "islandtray://drawer")!), .drawer)
         let id = UUID()
         XCTAssertEqual(LaunchRouter.route(URL(string: "islandtray://launch?item=\(id.uuidString)")!), .launch(id))

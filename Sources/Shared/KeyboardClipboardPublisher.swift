@@ -13,7 +13,7 @@ extension KeyboardClipboard {
     /// time, so this is about what one copy costs an extension, not the board.
     static let maxImageBytes = 8_000_000
     static let scaledImagePixels = 2048
-    /// All originals together; they are rewritten on every board change.
+    /// All originals together. Each is written once, in a pasteboard of its own.
     static let maxTotalBytes = 48_000_000
 
     /// Rewrites the keyboard's copy of the clipboard board from `items` while
@@ -31,39 +31,60 @@ extension KeyboardClipboard {
         guard TraySettings().flickKeyboardEnabled else { return }
         let newest = items.filter { $0.boardOrTray == .clipboard }.sorted { $0.addedAt > $1.addedAt }
         queue.async {
-            var entries: [[String: Any]] = [], budget = maxTotalBytes
+            let before = publishedIDs()
+            var entries: [[String: Any]] = [], kept = Set<String>(), budget = maxTotalBytes
             for item in newest where entries.count < maxCards {
                 guard let entry = entry(for: item) else { continue }
-                let bytes = entry.values.reduce(0) { $0 + (($1 as? Data)?.count ?? 0) }
-                guard bytes <= budget else { continue }
+                let id = item.id.uuidString
+                if entry[thumbType] != nil {
+                    // An original is written once and left alone after that:
+                    // only the small list is rewritten on each board change.
+                    let cost = min(item.size, maxImageBytes)
+                    guard cost <= budget else { continue }
+                    if UIPasteboard(name: originalName(id), create: false) == nil {
+                        guard TraySettings().flickKeyboardEnabled, let (type, data) = original(of: item) else { continue }
+                        UIPasteboard(name: originalName(id), create: true)?.setData(data, forPasteboardType: type)
+                    }
+                    budget -= cost
+                }
                 entries.append(entry)
-                budget -= bytes
+                kept.insert(id)
             }
+            for id in before.subtracting(kept) { UIPasteboard.remove(withName: originalName(id)) }
             // The switch may have gone off while the files were being read.
             guard TraySettings().flickKeyboardEnabled else { return }
             UIPasteboard(name: pasteboardName, create: true)?.items = entries
         }
     }
 
-    static func unpublish() { queue.async { UIPasteboard.remove(withName: pasteboardName) } }
+    static func unpublish() {
+        queue.async {
+            for id in publishedIDs() { UIPasteboard.remove(withName: originalName(id)) }
+            UIPasteboard.remove(withName: pasteboardName)
+        }
+    }
+
+    /// The cards the keyboard's list names now, so their originals can be cleaned up.
+    private static func publishedIDs() -> Set<String> {
+        guard let board = UIPasteboard(name: pasteboardName, create: false) else { return [] }
+        let metas = board.data(forPasteboardType: metaType, inItemSet: nil) ?? []
+        return Set(metas.compactMap { ($0 as? Data).flatMap { try? JSONDecoder().decode(Meta.self, from: $0) }?.id })
+    }
+
+    /// Nearly every photo goes over as it is; only an oversized one becomes a 2048px JPEG.
+    private static func original(of item: TrayItem) -> (String, Data)? {
+        if item.size <= maxImageBytes, let data = try? Data(contentsOf: item.fileURL) { return (item.uti, data) }
+        return scaledJPEG(item.fileURL, pixels: scaledImagePixels, quality: 0.85).map { (UTType.jpeg.identifier, $0) }
+    }
 
     /// One pasteboard item for one tray item, or nil for what the keyboard cannot use.
     static func entry(for item: TrayItem) -> [String: Any]? {
         guard let type = UTType(item.uti) else { return nil }
-        var uti = item.uti
         var entry: [String: Any] = [:]
         if type.conforms(to: .image) {
-            // Nearly every photo goes over as it is; only an oversized one becomes a 2048px JPEG.
-            if item.size <= maxImageBytes, let data = try? Data(contentsOf: item.fileURL) {
-                entry[uti] = data
-            } else if let data = scaledJPEG(item.fileURL, pixels: scaledImagePixels, quality: 0.85) {
-                uti = UTType.jpeg.identifier
-                entry[uti] = data
-            } else {
-                return nil
-            }
             // The card's picture is all the keyboard loads up front, so it is made small on purpose.
-            entry[thumbType] = scaledJPEG(item.fileURL, pixels: 320, quality: 0.6)
+            guard let thumb = scaledJPEG(item.fileURL, pixels: 320, quality: 0.6) else { return nil }
+            entry[thumbType] = thumb
         } else if type.conforms(to: .text) || type.conforms(to: .url) {
             guard item.size <= maxTextBytes, let data = try? Data(contentsOf: item.fileURL) else { return nil }
             let text: String?
@@ -80,7 +101,7 @@ extension KeyboardClipboard {
         } else {
             return nil
         }
-        guard let meta = try? JSONEncoder().encode(Meta(name: item.name, uti: uti)) else { return nil }
+        guard let meta = try? JSONEncoder().encode(Meta(id: item.id.uuidString, name: item.name, uti: item.uti)) else { return nil }
         entry[metaType] = meta
         return entry
     }

@@ -5,6 +5,7 @@ import SwiftUI
 /// shortcut; long-press for the edit menu, or long-press and drag to move
 /// it. The first six (by order) are what the island shows.
 struct DrawerEditorView: View {
+    let model: TrayModel
     @State private var shortcuts: [DrawerShortcut] = DrawerStore.shared.load()
     @State private var adding = false
     @State private var editing: DrawerShortcut?
@@ -115,14 +116,7 @@ struct DrawerEditorView: View {
             DrawerAddSheet(existing: s) { updated in update(updated) }
         }
         .sheet(isPresented: $showingSettings) {
-            NavigationStack {
-                LabsSettingsView()
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button(L.s("common.done")) { showingSettings = false }
-                        }
-                    }
-            }
+            SetupGuideView(model: model, path: ["labs"], close: { showingSettings = false })
         }
     }
 
