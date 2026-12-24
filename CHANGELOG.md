@@ -8,6 +8,22 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.4] — 2026-12-25
+
+### Added
+- **Photos paste as PNG from the keyboard.** A photo picked from the
+  keyboard's clipboard cards is now handed over as a PNG, which text fields
+  accept where they refuse HEIC or WebP. A photo whose PNG would be too large
+  goes over smaller (4096, 2048 or 1280 px on the long side). GIFs stay GIFs.
+  Settings → Labs → Paste photos as PNG, on by default.
+- **Space after a picked word.** Picking a completion in the keyboard adds a
+  space and shows what usually follows. Settings → Labs → Space after a
+  picked word, on by default; hanja picks are unchanged. The keyboard reads
+  the switch the next time it comes up.
+
+### Changed
+- The keyboard's space key reads 띄어쓰기 instead of 스페이스.
+
 ## [1.13.3] — 2026-12-25
 
 ### Fixed
