@@ -44,6 +44,10 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           mv build/IslandTray-Release.ipa "build/IslandTray-$version-TrollStore.ipa"
           mv build/IslandTray-Free-Release.ipa "build/IslandTray-$version-AltStore.ipa"
+          # SideStore takes the file name of an .ipa it downloads from a link
+          # as the bundle ID and refuses the install when the two differ, so
+          # its link gets a copy named after the bundle ID.
+          cp "build/IslandTray-$version-AltStore.ipa" build/com.pikare.islandtray.ipa
 
       # Pull this version's section out of the changelog for the release body.
       # Falls back to a one-liner if the heading is not found, so a missing
@@ -72,3 +76,4 @@ jobs:
           files: |
             build/IslandTray-*-TrollStore.ipa
             build/IslandTray-*-AltStore.ipa
+            build/com.pikare.islandtray.ipa

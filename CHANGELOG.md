@@ -8,6 +8,16 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.3] — 2026-12-25
+
+### Fixed
+- **“Open in SideStore” failed with a bundle ID mismatch.** SideStore takes
+  the file name of a linked .ipa as its bundle ID, so the link now points at
+  a copy named `com.pikare.islandtray.ipa`. Installing over the app you have
+  keeps your tray; there is no need to delete it first.
+- Turning the Korean Flick Input switch off while a photo was being handed
+  to the keyboard could leave that one copy behind.
+
 ## [1.13.2] — 2026-12-25
 
 ### Added
