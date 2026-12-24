@@ -8,6 +8,22 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.0] — 2026-12-25
+
+### Added
+- **Korean flick keyboard (Labs, off by default).** IslandTray now carries a
+  keyboard, “휙 한글”: a 10-key Korean layout where every key is a flick instead
+  of a multi-tap, with hanja conversion, word completion and next-word
+  suggestions, a space-bar trackpad, and the stock number and English layouts.
+  Turn it on in Settings → Labs → Korean Flick Input, then add it in iOS
+  Settings → General → Keyboard → Keyboards and allow Full Access.
+- **The clipboard board inside the keyboard.** The keyboard's clipboard key
+  swaps the keys for the app's clipboard board as a row of cards (the newest
+  20 texts and images). Tapping a text card types it; tapping an image card
+  puts the image on the system clipboard, ready to paste. It works on a free
+  re-sign too: the board reaches the keyboard without an App Group. Turning
+  the Labs switch off erases what was handed to the keyboard.
+
 ## [1.12.0] — 2026-10-04
 
 ### Added
