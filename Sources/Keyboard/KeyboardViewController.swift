@@ -359,6 +359,12 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     }
 
     private func finishWord() {
+        // Addresses, numbers and sign-in fields are not prose; never remember them.
+        switch proxy.keyboardType ?? .default {
+        case .default, .twitter, .webSearch: break
+        default: return
+        }
+        guard (proxy.textContentType ?? nil) == nil else { return }
         nextWord.learn(from: proxy.documentContextBeforeInput ?? "")
     }
 

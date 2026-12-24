@@ -23,10 +23,14 @@ extension KeyboardClipboard {
     /// Off, it does nothing rather than erase: an extension without the App
     /// Group reads the switch as off whatever the app set, and must not wipe
     /// what the app published. Erasing is `unpublish()`, the switch's own job.
+    /// Publishing and erasing take turns here, so an older snapshot cannot
+    /// land after a newer one, nor a publish after the switch's erase.
+    private static let queue = DispatchQueue(label: "com.pikare.islandtray.keyboard-clipboard", qos: .utility)
+
     static func publish(_ items: [TrayItem]) {
         guard TraySettings().flickKeyboardEnabled else { return }
         let newest = items.filter { $0.boardOrTray == .clipboard }.sorted { $0.addedAt > $1.addedAt }
-        DispatchQueue.global(qos: .utility).async {
+        queue.async {
             var entries: [[String: Any]] = [], budget = maxTotalBytes
             for item in newest where entries.count < maxCards {
                 guard let entry = entry(for: item) else { continue }
@@ -35,11 +39,13 @@ extension KeyboardClipboard {
                 entries.append(entry)
                 budget -= bytes
             }
+            // The switch may have gone off while the files were being read.
+            guard TraySettings().flickKeyboardEnabled else { return }
             UIPasteboard(name: pasteboardName, create: true)?.items = entries
         }
     }
 
-    static func unpublish() { UIPasteboard.remove(withName: pasteboardName) }
+    static func unpublish() { queue.async { UIPasteboard.remove(withName: pasteboardName) } }
 
     /// One pasteboard item for one tray item, or nil for what the keyboard cannot use.
     static func entry(for item: TrayItem) -> [String: Any]? {
