@@ -48,6 +48,8 @@ struct TraySettings {
         static let cloudSyncEnabled = "cloudSyncEnabled"
         static let appDrawerEnabled = "appDrawerEnabled"
         static let flickKeyboardEnabled = "flickKeyboardEnabled"
+        static let keyboardPastesPNG = "keyboardPastesPNG"
+        static let keyboardSpacesAfterPick = "keyboardSpacesAfterPick"
         static let showAppNames = "showAppNames"
         static let lockScreenShowsDrawer = "lockScreenShowsDrawer"
         static let hideLockScreenActivity = "hideLockScreenActivity"
@@ -187,6 +189,19 @@ struct TraySettings {
     var flickKeyboardEnabled: Bool {
         get { defaults.object(forKey: Keys.flickKeyboardEnabled) as? Bool ?? false }
         nonmutating set { defaults.set(newValue, forKey: Keys.flickKeyboardEnabled) }
+    }
+
+    /// Whether the keyboard is handed photos as PNG, which every text field
+    /// that takes a picture accepts; HEIC and WebP are refused by many. Default `true`.
+    var keyboardPastesPNG: Bool {
+        get { defaults.object(forKey: Keys.keyboardPastesPNG) as? Bool ?? true }
+        nonmutating set { defaults.set(newValue, forKey: Keys.keyboardPastesPNG) }
+    }
+
+    /// Whether picking a completion in the keyboard adds a space after it. Default `true`.
+    var keyboardSpacesAfterPick: Bool {
+        get { defaults.object(forKey: Keys.keyboardSpacesAfterPick) as? Bool ?? true }
+        nonmutating set { defaults.set(newValue, forKey: Keys.keyboardSpacesAfterPick) }
     }
 
     /// Whether the drawer draws each app's name under its icon. Default `true`.

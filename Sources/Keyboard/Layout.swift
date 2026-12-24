@@ -29,7 +29,7 @@ enum Layout {
             KeySpec(label: "", symbol: "clipboard", kind: .clipboard, isFunction: true, col: 0, row: 3),
             KeySpec(symbol: "delete.backward", kind: .backspace, isFunction: true, col: 4, row: 0),
             KeySpec(symbol: "return", kind: .enter, isFunction: true, col: 4, row: 2, rowSpan: 2),
-            KeySpec(label: "스페이스", kind: .space, isFunction: true, col: 4, row: 1),
+            KeySpec(label: "띄어쓰기", kind: .space, isFunction: true, col: 4, row: 1),
         ]
         // Same key in every mode, labelled like the Japanese flick keyboard's face-mark key: cycles the last consonant, else emoticons; flicks ) ( and hanja.
         let arrow = KeySpec(label: "^_^", kind: .arrow, flicks: [.east: ")", .west: "(", .north: "漢字"])

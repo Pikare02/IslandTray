@@ -358,6 +358,8 @@ struct LabsSettingsView: View {
     // for these same App Group keys (`TraySettings.Keys` is private).
     @AppStorage("appDrawerEnabled", store: TraySettings.store) private var appDrawerEnabled = false
     @AppStorage("flickKeyboardEnabled", store: TraySettings.store) private var flickKeyboardEnabled = false
+    @AppStorage("keyboardPastesPNG", store: TraySettings.store) private var keyboardPastesPNG = true
+    @AppStorage("keyboardSpacesAfterPick", store: TraySettings.store) private var keyboardSpacesAfterPick = true
     @AppStorage("showAppNames", store: TraySettings.store) private var showAppNames = true
     @AppStorage("lockScreenShowsDrawer", store: TraySettings.store) private var lockScreenShowsDrawer = false
     @AppStorage("emptyStateShowsWeather", store: TraySettings.store) private var emptyStateShowsWeather = false
@@ -452,6 +454,14 @@ struct LabsSettingsView: View {
                         if on { KeyboardClipboard.publish((try? TrayStore.shared.load()) ?? []) } else { KeyboardClipboard.unpublish() }
                     }
                 if flickKeyboardEnabled {
+                    Toggle(L.s("keyboard.settings.png"), isOn: $keyboardPastesPNG)
+                        .onChange(of: keyboardPastesPNG) { _, _ in
+                            // The originals already handed over are in the other format: start over.
+                            KeyboardClipboard.unpublish()
+                            KeyboardClipboard.publish((try? TrayStore.shared.load()) ?? [])
+                        }
+                    Toggle(L.s("keyboard.settings.autoSpace"), isOn: $keyboardSpacesAfterPick)
+                        .onChange(of: keyboardSpacesAfterPick) { _, _ in KeyboardClipboard.publishSettings() }
                     Text(L.s("keyboard.settings.steps")).font(.callout)
                     Button(L.s("keyboard.settings.openSettings")) {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }

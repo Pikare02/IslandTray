@@ -21,6 +21,16 @@ enum KeyboardClipboard {
     /// Small JPEG of an image card.
     static let thumbType = "com.pikare.islandtray.keyboard.thumb"
 
+    /// The app's keyboard switches, which the keyboard cannot read from the
+    /// app's own settings either. One byte each.
+    static let settingsName = UIPasteboard.Name("com.pikare.islandtray.keyboard-settings")
+    static let spaceAfterPickType = "com.pikare.islandtray.keyboard.space-after-pick"
+
+    /// Whether picking a completion adds a space. On until the app says otherwise.
+    static var spacesAfterPick: Bool {
+        UIPasteboard(name: settingsName, create: false)?.data(forPasteboardType: spaceAfterPickType)?.first != 0
+    }
+
     struct Meta: Codable {
         var id: String
         var name: String

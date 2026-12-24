@@ -264,6 +264,8 @@
 
 "keyboard.settings.title" = "한국어 플릭 입력";
 "keyboard.settings.enable" = "한국어 플릭 키보드";
+"keyboard.settings.png" = "사진을 PNG로 붙여넣기";
+"keyboard.settings.autoSpace" = "후보를 고른 뒤 자동 띄어쓰기";
 "keyboard.settings.steps" = "설정 > 일반 > 키보드 > 키보드 > 새로운 키보드 추가에서 IslandTray의 「휙 한글」을 추가한 뒤, 그 키보드의 「전체 접근 허용」을 켜세요. 클립보드 버튼과 키 소리·햅틱에 필요합니다. 키보드는 네트워크를 쓰지 않습니다.";
 "keyboard.settings.openSettings" = "설정 열기";
 "keyboard.settings.footer" = "켜 두면 클립보드 보드의 텍스트와 이미지(최근 20개)를 키보드의 클립보드 버튼에서 꺼내 쓸 수 있습니다. 끄면 키보드에 넘긴 내용이 지워집니다. 켜 둔 동안에는 Island Tray와 같은 서명 계정으로 설치한 다른 앱도 그 사본을 읽을 수 있습니다. 키보드 자체를 목록에서 빼는 것은 iOS 설정에서 합니다.";
