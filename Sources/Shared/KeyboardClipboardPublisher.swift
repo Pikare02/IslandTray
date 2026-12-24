@@ -43,6 +43,8 @@ extension KeyboardClipboard {
                     guard cost <= budget else { continue }
                     if UIPasteboard(name: originalName(id), create: false) == nil {
                         guard TraySettings().flickKeyboardEnabled, let (type, data) = original(of: item) else { continue }
+                        // Noted before it is written, so an original whose list never lands can still be erased.
+                        record(before.union(kept).union([id]))
                         UIPasteboard(name: originalName(id), create: true)?.setData(data, forPasteboardType: type)
                     }
                     budget -= cost
@@ -54,6 +56,7 @@ extension KeyboardClipboard {
             // The switch may have gone off while the files were being read.
             guard TraySettings().flickKeyboardEnabled else { return }
             UIPasteboard(name: pasteboardName, create: true)?.items = entries
+            record(kept)
         }
     }
 
@@ -61,14 +64,21 @@ extension KeyboardClipboard {
         queue.async {
             for id in publishedIDs() { UIPasteboard.remove(withName: originalName(id)) }
             UIPasteboard.remove(withName: pasteboardName)
+            record([])
         }
     }
 
-    /// The cards the keyboard's list names now, so their originals can be cleaned up.
+    private static let recordKey = "keyboardClipboardOriginals"
+    private static func record(_ ids: Set<String>) { TraySettings.store.set(Array(ids), forKey: recordKey) }
+
+    /// Every card that may have an original out there: the ones the keyboard's
+    /// list names, and the ones noted here in case that list was never written.
     private static func publishedIDs() -> Set<String> {
-        guard let board = UIPasteboard(name: pasteboardName, create: false) else { return [] }
+        var ids = Set(TraySettings.store.stringArray(forKey: recordKey) ?? [])
+        guard let board = UIPasteboard(name: pasteboardName, create: false) else { return ids }
         let metas = board.data(forPasteboardType: metaType, inItemSet: nil) ?? []
-        return Set(metas.compactMap { ($0 as? Data).flatMap { try? JSONDecoder().decode(Meta.self, from: $0) }?.id })
+        ids.formUnion(metas.compactMap { ($0 as? Data).flatMap { try? JSONDecoder().decode(Meta.self, from: $0) }?.id })
+        return ids
     }
 
     /// Nearly every photo goes over as it is; only an oversized one becomes a 2048px JPEG.
