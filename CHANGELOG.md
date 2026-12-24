@@ -8,6 +8,19 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.1] — 2026-12-25
+
+### Fixed
+- Turning the Korean Flick Input switch off right after the clipboard board
+  changed could leave the keyboard's copy behind; it is now always erased.
+- The keyboard no longer remembers words typed into address, number or
+  sign-in fields.
+
+### Changed
+- The Labs footer now says that, while the switch is on, other apps installed
+  under the same signing account as IslandTray could read the keyboard's copy
+  of the clipboard board.
+
 ## [1.13.0] — 2026-12-25
 
 ### Added
