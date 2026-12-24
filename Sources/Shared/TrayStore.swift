@@ -423,6 +423,9 @@ final class TrayStore: Sendable {
         }
         if let bodyError { throw bodyError }
         if let coordinatorError { throw coordinatorError }
+        // Every change to the board passes through here, so this is the one
+        // place the flick keyboard's copy is kept current.
+        if self === TrayStore.shared { KeyboardClipboard.publish(written) }
         return written
     }
 

@@ -37,6 +37,9 @@ from any app, and drag them out where they are needed.
   select several to share or delete, or have items leave the tray once taken
   (cut instead of copy).
 - **English and Japanese**, light/dark theme and a highlight colour of your own.
+- **Korean flick keyboard (Labs, off by default)** — “휙 한글”, a 10-key Korean
+  keyboard typed by flicks, whose clipboard key shows the app's clipboard
+  board as cards to type or paste from.
 - **App Drawer (Labs, off by default)** — a full-screen page of shortcuts under
   the tray, with an empty-state clock and weather. Off, nothing changes. On,
   add entries for an installed app, a Shortcuts shortcut, a URL scheme, or a

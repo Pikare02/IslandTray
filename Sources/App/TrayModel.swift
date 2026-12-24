@@ -94,6 +94,9 @@ final class TrayModel {
         TrayContainer.relaxProtectionForLockScreenReads()
         let migrated = await migrateIfNeeded(from: oldRoot)
         reload()
+        // The keyboard's copy normally follows each store change; this covers
+        // a pasteboard the system dropped (restore, reinstall of the extension).
+        KeyboardClipboard.publish(items)
         if migrated { await syncActivity() }
         // Before the inbox, and here rather than only in the scene-phase
         // handler: `onChange` does not fire for the phase a launch starts in,

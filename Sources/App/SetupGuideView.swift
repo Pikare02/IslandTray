@@ -341,6 +341,7 @@ struct LabsSettingsView: View {
     // Literal keys, matching the convention `DrawerEditorView` already uses
     // for these same App Group keys (`TraySettings.Keys` is private).
     @AppStorage("appDrawerEnabled", store: TraySettings.store) private var appDrawerEnabled = false
+    @AppStorage("flickKeyboardEnabled", store: TraySettings.store) private var flickKeyboardEnabled = false
     @AppStorage("showAppNames", store: TraySettings.store) private var showAppNames = true
     @AppStorage("lockScreenShowsDrawer", store: TraySettings.store) private var lockScreenShowsDrawer = false
     @AppStorage("emptyStateShowsWeather", store: TraySettings.store) private var emptyStateShowsWeather = false
@@ -427,6 +428,23 @@ struct LabsSettingsView: View {
                 }
             } header: {
                 Text(L.s("drawer.settings.title"))
+            }
+            Section {
+                Toggle(L.s("keyboard.settings.enable"), isOn: $flickKeyboardEnabled)
+                    .onChange(of: flickKeyboardEnabled) { _, on in
+                        // Hands the board over now, or takes the keyboard's copy away.
+                        if on { KeyboardClipboard.publish((try? TrayStore.shared.load()) ?? []) } else { KeyboardClipboard.unpublish() }
+                    }
+                if flickKeyboardEnabled {
+                    Text(L.s("keyboard.settings.steps")).font(.callout)
+                    Button(L.s("keyboard.settings.openSettings")) {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    }
+                }
+            } header: {
+                Text(L.s("keyboard.settings.title"))
+            } footer: {
+                Text(L.s("keyboard.settings.footer"))
             }
         }
         .navigationTitle(L.s("settings.labs"))

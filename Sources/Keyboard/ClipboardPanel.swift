@@ -1,0 +1,149 @@
+import UIKit
+
+/// The clipboard key's screen: Island Tray's clipboard board as a row of cards over the key area.
+/// A text card types its text; an image card goes to the system clipboard to be pasted.
+final class ClipboardPanel: UIView {
+    var onInsert: ((String) -> Void)?
+    var onClose: (() -> Void)?
+    /// Sounds, haptics and the repeating delete are the keyboard's own.
+    weak var host: KeyHost?
+
+    private static let closeKey = KeySpec(symbol: "keyboard", kind: .shift, isFunction: true)
+    private static let deleteKey = KeySpec(symbol: "delete.backward", kind: .backspace, isFunction: true)
+    private static let textTag = 1
+    private static let cardKey = KeySpec(kind: .text(taps: [], cycles: false))
+
+    private let scroll = UIScrollView()
+    private let message = UILabel()
+    private let status = UILabel()
+    private let close = ClipboardPanel.barButton(closeKey)
+    private let delete = ClipboardPanel.barButton(deleteKey)
+    private var cards: [KeyboardClipboard.Card] = []
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        scroll.showsHorizontalScrollIndicator = false
+        scroll.alwaysBounceHorizontal = true
+        if #available(iOS 26.0, *) {
+            for effect in [scroll.topEdgeEffect, scroll.bottomEdgeEffect, scroll.leftEdgeEffect, scroll.rightEdgeEffect] { effect.isHidden = true }
+        }
+        for label in [message, status] {
+            label.textAlignment = .center
+            label.textColor = .secondaryLabel
+            label.numberOfLines = 0
+            label.font = .systemFont(ofSize: 14)
+        }
+        status.font = .systemFont(ofSize: 13)
+        status.numberOfLines = 1
+        status.adjustsFontSizeToFitWidth = true
+        close.addAction(UIAction { [weak self] _ in
+            self?.host?.keyDown(Self.closeKey)
+            self?.onClose?()
+        }, for: .touchUpInside)
+        delete.addAction(UIAction { [weak self] _ in self?.host?.keyDown(Self.deleteKey) }, for: .touchDown)
+        delete.addAction(UIAction { [weak self] _ in self?.host?.keyCancelled(Self.deleteKey) },
+                         for: [.touchUpInside, .touchUpOutside, .touchCancel])
+        [scroll, message, status, close, delete].forEach(addSubview)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    private static func barButton(_ spec: KeySpec) -> UIButton {
+        var config = UIButton.Configuration.plain()
+        config.image = UIImage(systemName: spec.symbol ?? "", withConfiguration: UIImage.SymbolConfiguration(pointSize: 20))
+        config.baseForegroundColor = .label
+        config.background.backgroundColor = Palette.function
+        config.background.cornerRadius = 10
+        return UIButton(configuration: config)
+    }
+
+    /// Read the board again; called each time the panel opens.
+    func reload(fullAccess: Bool) {
+        let found = fullAccess ? KeyboardClipboard.cards() : nil
+        cards = found ?? []
+        status.text = "Island Tray 클립보드"
+        if !fullAccess {
+            message.text = "설정 > 일반 > 키보드 > 키보드 > 휙 한글에서\n「전체 접근 허용」을 켜면 클립보드를 불러옵니다."
+        } else if found == nil {
+            message.text = "Island Tray 앱의 설정 > 실험실에서\n「한국어 플릭 키보드」를 켜 주세요."
+        } else {
+            message.text = cards.isEmpty ? "Island Tray 클립보드에 텍스트나 이미지가 없습니다." : nil
+        }
+        scroll.subviews.forEach { $0.removeFromSuperview() }
+        for (i, card) in cards.enumerated() {
+            let view = Self.cardView(card)
+            view.addAction(UIAction { [weak self] _ in self?.pick(i) }, for: .touchUpInside)
+            scroll.addSubview(view)
+        }
+        scroll.contentOffset = .zero
+        setNeedsLayout()
+    }
+
+    private func pick(_ i: Int) {
+        host?.keyDown(Self.cardKey)
+        let card = cards[i]
+        if let text = card.text {
+            onInsert?(text)
+        } else {
+            status.text = KeyboardClipboard.copyToSystem(card) ? "복사했습니다 · 입력란에서 붙여넣기 하세요" : "복사하지 못했습니다"
+        }
+    }
+
+    private static func cardView(_ card: KeyboardClipboard.Card) -> UIButton {
+        var config = UIButton.Configuration.plain()
+        config.background.backgroundColor = Palette.letter
+        config.background.cornerRadius = 12
+        config.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10)
+        if card.text != nil {
+            // Drawn by a label below: a button title cannot both wrap and truncate at the card's height.
+        } else if let image = card.thumbnail {
+            config.background.image = image
+            config.background.imageContentMode = .scaleAspectFill
+        } else {
+            config.image = UIImage(systemName: "photo")
+            config.imagePlacement = .top
+            config.imagePadding = 6
+            config.title = card.name
+            config.baseForegroundColor = .secondaryLabel
+        }
+        let button = UIButton(configuration: config)
+        if let text = card.text {
+            let label = UILabel()
+            label.tag = textTag
+            label.numberOfLines = 0
+            label.lineBreakMode = .byTruncatingTail
+            // Tagged Korean for the same reason as the candidate bar: hanja keep their Korean shapes.
+            label.attributedText = NSAttributedString(string: String(text.prefix(400)), attributes: [
+                .font: UIFont.systemFont(ofSize: 14), .foregroundColor: UIColor.label, .languageIdentifier: "ko"])
+            button.addSubview(label)
+        }
+        button.clipsToBounds = true
+        button.layer.cornerRadius = 12
+        button.layer.cornerCurve = .continuous
+        return button
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let pad: CGFloat = 8, barH: CGFloat = 42, keyW: CGFloat = 64
+        let left = safeAreaInsets.left + pad, right = bounds.width - safeAreaInsets.right - pad
+        let cardH = bounds.height - barH - 3 * pad
+        scroll.frame = CGRect(x: 0, y: pad, width: bounds.width, height: cardH)
+        message.frame = scroll.frame.insetBy(dx: 24, dy: 0)
+        // Wide enough to read a few lines, narrow enough that the next card shows it scrolls.
+        let cardW = min(170, (bounds.width - 3 * pad) / 2.3)
+        for (i, view) in scroll.subviews.enumerated() {
+            view.frame = CGRect(x: left + CGFloat(i) * (cardW + pad), y: 0, width: cardW, height: cardH)
+            if let label = view.viewWithTag(Self.textTag) {
+                // Top-aligned: as tall as the text needs, up to the card.
+                let box = view.bounds.insetBy(dx: 10, dy: 10)
+                label.frame = CGRect(x: box.minX, y: box.minY, width: box.width, height: min(box.height, label.sizeThatFits(box.size).height))
+            }
+        }
+        scroll.contentSize = CGSize(width: left + CGFloat(scroll.subviews.count) * (cardW + pad) + safeAreaInsets.right, height: cardH)
+        let y = bounds.height - barH - pad
+        close.frame = CGRect(x: left, y: y, width: keyW, height: barH)
+        delete.frame = CGRect(x: right - keyW, y: y, width: keyW, height: barH)
+        status.frame = CGRect(x: close.frame.maxX + pad, y: y, width: delete.frame.minX - close.frame.maxX - 2 * pad, height: barH)
+    }
+}

@@ -50,7 +50,7 @@ APP="$BUILD_DIR/Build/Products/$CONFIG-iphoneos/IslandTray.app"
 # --- Verify the built .app before packaging, not after -----------------
 # A build product missing its extensions is a silent failure: catch it here
 # so the .ipa is never written with a broken bundle.
-for EXT in IslandTrayWidget IslandTrayShare; do
+for EXT in IslandTrayWidget IslandTrayShare IslandTrayKeyboard; do
   APPEX="$APP/PlugIns/$EXT.appex"
   [ -d "$APPEX" ] || { echo "missing extension: $APPEX" >&2; exit 1; }
 done
@@ -111,7 +111,7 @@ cp -R "$APP" "$STAGE/Payload/"
 # Re-check straight off the zip so packaging bugs (wrong staging path,
 # partial copy) can't slip through even if the .app above was fine.
 IPA_LIST="$(unzip -l "$OUT")"
-for EXT in IslandTrayWidget IslandTrayShare; do
+for EXT in IslandTrayWidget IslandTrayShare IslandTrayKeyboard; do
   echo "$IPA_LIST" | grep -q "Payload/IslandTray.app/PlugIns/$EXT.appex/" \
     || { echo "$OUT is missing Payload/IslandTray.app/PlugIns/$EXT.appex/" >&2; exit 1; }
 done
@@ -127,5 +127,5 @@ for SC in ClipboardToTray ShareToTray; do
     || { echo "$OUT is missing Payload/IslandTray.app/$SC.shortcut" >&2; exit 1; }
 done
 
-echo "verified: PlugIns/{IslandTrayWidget,IslandTrayShare}.appex, shortcuts, Info.plist keys, $CONFIG entitlements"
+echo "verified: PlugIns/{IslandTrayWidget,IslandTrayShare,IslandTrayKeyboard}.appex, shortcuts, Info.plist keys, $CONFIG entitlements"
 echo "wrote $OUT ($(du -h "$OUT" | cut -f1))"

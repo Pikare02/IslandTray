@@ -47,6 +47,7 @@ struct TraySettings {
         static let insistsOnImportantUpdates = "insistsOnImportantUpdates"
         static let cloudSyncEnabled = "cloudSyncEnabled"
         static let appDrawerEnabled = "appDrawerEnabled"
+        static let flickKeyboardEnabled = "flickKeyboardEnabled"
         static let showAppNames = "showAppNames"
         static let lockScreenShowsDrawer = "lockScreenShowsDrawer"
         static let hideLockScreenActivity = "hideLockScreenActivity"
@@ -177,6 +178,15 @@ struct TraySettings {
     var appDrawerEnabled: Bool {
         get { defaults.object(forKey: Keys.appDrawerEnabled) as? Bool ?? false }
         nonmutating set { defaults.set(newValue, forKey: Keys.appDrawerEnabled) }
+    }
+
+    /// Whether the clipboard board is handed to the Korean flick keyboard
+    /// (Labs). Default `false`. Only the app's own writes matter: the share
+    /// extension never sees it without an App Group and never adds to that
+    /// board anyway.
+    var flickKeyboardEnabled: Bool {
+        get { defaults.object(forKey: Keys.flickKeyboardEnabled) as? Bool ?? false }
+        nonmutating set { defaults.set(newValue, forKey: Keys.flickKeyboardEnabled) }
     }
 
     /// Whether the drawer draws each app's name under its icon. Default `true`.

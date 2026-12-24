@@ -57,6 +57,7 @@ targets:
     dependencies:
       - target: IslandTrayWidget
       - target: IslandTrayShare
+      - target: IslandTrayKeyboard
       # Encodes the drawer's icon strip as WebP (ImageIO decodes WebP but
       # cannot write it). App only: the widget decodes with ImageIO.
       - package: libwebp
@@ -127,11 +128,34 @@ targets:
         Free-Debug:   { CODE_SIGN_ENTITLEMENTS: Entitlements/Free/Share.entitlements }
         Free-Release: { CODE_SIGN_ENTITLEMENTS: Entitlements/Free/Share.entitlements }
 
+  # The Korean flick keyboard (Labs). No entitlements in either flavour: it
+  # reaches the app's clipboard board through a named pasteboard, which needs
+  # only the same team, because the App Group does not survive a free re-sign.
+  IslandTrayKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Sources/Keyboard
+      - path: Sources/Shared/KeyboardClipboard.swift
+      - path: Resources/Keyboard/hanja.tsv
+        buildPhase: resources
+      - path: Resources/Keyboard/hanja-LICENSE.txt
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pikare.islandtray.keyboard
+        INFOPLIST_FILE: Resources/Keyboard/Info.plist
+        # Written as its own Swift 5 app before the merge.
+        SWIFT_VERSION: "5.0"
+
   IslandTrayTests:
     type: bundle.unit-test
     platform: iOS
     sources:
       - Tests
+      # The keyboard is an extension the tests cannot import; its composer is
+      # pure Foundation, so it is compiled in.
+      - path: Sources/Keyboard/Hangul.swift
     settings:
       base:
         # Base GENERATE_INFOPLIST_FILE: NO assumes a checked-in Info.plist (see other

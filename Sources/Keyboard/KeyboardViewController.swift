@@ -1,0 +1,554 @@
+import AudioToolbox
+import UIKit
+
+/// Input view that lets the keyboard play the system key click.
+private final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
+    var enableInputClicksWhenVisible: Bool { true }
+}
+
+/// Horizontally scrolling candidates (emoticon suggestions).
+private final class CandidateBar: UIScrollView {
+    var onPick: ((String) -> Void)?
+    private let stack = UIStackView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        showsHorizontalScrollIndicator = false
+        // iOS 26+ blurs content near scroll view edges; the bar sits entirely inside that band.
+        if #available(iOS 26.0, *) {
+            for effect in [topEdgeEffect, bottomEdgeEffect, leftEdgeEffect, rightEdgeEffect] { effect.isHidden = true }
+        }
+        stack.axis = .horizontal
+        stack.spacing = 4
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: contentLayoutGuide.leadingAnchor, constant: 8),
+            stack.trailingAnchor.constraint(equalTo: contentLayoutGuide.trailingAnchor, constant: -8),
+            stack.topAnchor.constraint(equalTo: contentLayoutGuide.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: contentLayoutGuide.bottomAnchor),
+            stack.heightAnchor.constraint(equalTo: frameLayoutGuide.heightAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ items: [String]) {
+        stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for item in items {
+            stack.addArrangedSubview(Self.button(item) { [weak self] in self?.onPick?(item) })
+        }
+        contentOffset = .zero
+    }
+
+    static func button(_ item: String, action: @escaping () -> Void) -> UIButton {
+        var config = UIButton.Configuration.plain()
+        // Tag as Korean so hanja use Korean (정자) glyph shapes whatever the system language is.
+        config.attributedTitle = AttributedString(item, attributes: AttributeContainer([
+            .font: UIFont.systemFont(ofSize: 18), .languageIdentifier: "ko"]))
+        config.baseForegroundColor = .label
+        config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10)
+        return UIButton(configuration: config, primaryAction: UIAction { _ in action() })
+    }
+}
+
+/// Expanded candidates: wrapping rows over the key area, opened with the chevron like the stock keyboard's.
+private final class CandidateGrid: UIScrollView {
+    var onPick: ((String) -> Void)?
+    /// Room left on the first row for the chevron.
+    var firstRowInset: CGFloat = 44
+    private var items: [String] = [], laidOutWidth: CGFloat = 0
+
+    func show(_ items: [String]) {
+        self.items = items
+        laidOutWidth = 0
+        contentOffset = .zero
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.width != laidOutWidth else { return }
+        laidOutWidth = bounds.width
+        subviews.forEach { $0.removeFromSuperview() }
+        let rowH: CGFloat = 46, pad: CGFloat = 8
+        var row: [UIButton] = [], rowW: CGFloat = 0, y: CGFloat = 0
+        // Spread a finished row over the full width, as stock does; the last row stays left-aligned.
+        func flush(justify: Bool) {
+            let limit = bounds.width - 2 * pad - (y == 0 ? firstRowInset : 0)
+            let extra = justify ? max(limit - rowW, 0) / CGFloat(max(row.count, 1)) : 0
+            var x = pad
+            for b in row {
+                b.frame = CGRect(x: x, y: y, width: b.bounds.width + extra, height: rowH)
+                x += b.bounds.width
+                addSubview(b)
+            }
+            let line = UIView(frame: CGRect(x: 0, y: y + rowH, width: bounds.width - (y == 0 ? 0 : firstRowInset), height: 0.5))
+            line.backgroundColor = .separator
+            addSubview(line)
+            y += rowH
+            row = []
+            rowW = 0
+        }
+        for item in items {
+            let b = CandidateBar.button(item) { [weak self] in self?.onPick?(item) }
+            b.sizeToFit()
+            b.bounds.size.width = max(b.bounds.width, 56)
+            let limit = bounds.width - 2 * pad - (y == 0 ? firstRowInset : 0)
+            if !row.isEmpty, rowW + b.bounds.width > limit { flush(justify: true) }
+            row.append(b)
+            rowW += b.bounds.width
+        }
+        if !row.isEmpty { flush(justify: false) }
+        contentSize = CGSize(width: bounds.width, height: y)
+    }
+}
+
+final class KeyboardViewController: UIInputViewController, KeyHost {
+    private static let emoticons = ["^_^", "^^", "^-^", "(^^)", "(^_^)", "(^-^)", "(^o^)", "(^_^;)", "(T_T)", "ㅠㅠ",
+                                    "(>_<)", "(-_-)", "m(_ _)m", "(・∀・)", "(´・ω・`)", "＼(^o^)／", "orz"]
+
+    private var composer = HangulComposer()
+    private var mode = Mode.hangul
+    private var shifted = false
+    private let bar = CandidateBar()
+    private let grid = CandidateGrid()
+    private let expandButton = UIButton(type: .system)
+    private var expanded = false
+    private let clipboard = ClipboardPanel()
+    private var keyViews: [KeyView] = []
+    private var heightConstraint: NSLayoutConstraint!
+    /// User dictionary: shortcut -> phrases, from Settings > General > Keyboard > Text Replacement.
+    private var shortcuts: [String: [String]] = [:]
+
+    private func loadShortcuts() {
+        requestSupplementaryLexicon { [weak self] lexicon in
+            var map: [String: [String]] = [:]
+            // Contacts come through too, as entries that expand to themselves; skip those.
+            for e in lexicon.entries where e.userInput != e.documentText {
+                map[e.userInput.lowercased(), default: []].append(e.documentText)
+            }
+            DispatchQueue.main.async { self?.shortcuts = map }
+        }
+    }
+
+    private var hanjaChain: (origin: String, done: String)?   // a name being converted one syllable at a time
+    private var hanjaLearn: [String: [[String]]] = [:]   // shown hanja candidate -> pairs to remember
+    private var multiTap: (label: String, index: Int, time: TimeInterval)?
+    private var repeatTimer: Timer?
+    private var replaceCount = 0     // characters a picked candidate replaces
+    private var spaceAfterPick = false
+    private let checker = UITextChecker()
+    private var nextWord = NextWord()
+    // A short, crisp tick on touch down. Tune style/intensity here if it feels off on device:
+    // .light felt muffled, .rigid is the sharpest style.
+    private let haptic = UIImpactFeedbackGenerator(style: .rigid)
+    private let hapticIntensity: CGFloat = 0.7
+
+    private var proxy: UITextDocumentProxy { textDocumentProxy }
+
+    override func loadView() {
+        let v = KeyboardView(frame: .zero, inputViewStyle: .keyboard)
+        v.allowsSelfSizing = true
+        v.isMultipleTouchEnabled = true
+        view = v
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.addSubview(bar)
+        grid.isHidden = true
+        grid.onPick = { [weak self] in self?.bar.onPick?($0) }
+        view.addSubview(grid)
+        expandButton.tintColor = .label
+        expandButton.isHidden = true
+        expandButton.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            self.feedback(for: KeySpec(label: "", kind: .shift, isFunction: true))
+            self.setExpanded(!self.expanded)
+        }, for: .touchUpInside)
+        view.addSubview(expandButton)
+        clipboard.isHidden = true
+        clipboard.onInsert = { [weak self] in self?.proxy.insertText($0) }
+        clipboard.onClose = { [weak self] in self?.clipboard.isHidden = true; self?.setExpanded(false) }
+        clipboard.host = self
+        view.addSubview(clipboard)
+        bar.onPick = { [weak self] text in
+            guard let self else { return }
+            self.commit()
+            // After a one-syllable hanja pick ("朴준영") go straight on to the rest, and remember the finished name.
+            var rest: String?
+            if let learn = self.hanjaLearn[text] {
+                Hanja.learn(learn)
+                let tail = String(text.reversed().prefix(while: Hanja.isHangul).reversed())
+                if !tail.isEmpty, text.count - tail.count == 1 { rest = tail }
+                if let chain = self.hanjaChain {
+                    let done = chain.done + (rest == nil ? text : String(text.dropLast(tail.count)))
+                    if rest == nil, !chain.done.isEmpty { Hanja.learn([[chain.origin, done]]) }
+                    self.hanjaChain = rest == nil ? nil : (chain.origin, done)
+                }
+            }
+            for _ in 0..<self.replaceCount { self.proxy.deleteBackward() }
+            self.proxy.insertText(text)
+            if let rest { return self.showHanja(continuing: rest) }
+            guard self.spaceAfterPick else { return self.showCandidates([]) }
+            // No space after a picked word: particles usually follow directly in Korean.
+            self.finishWord()
+            self.showCandidates([])
+        }
+        loadShortcuts()
+        heightConstraint = view.heightAnchor.constraint(equalToConstant: 245)
+        heightConstraint.priority = .init(999)
+        heightConstraint.isActive = true
+        buildKeys()
+    }
+
+    private var isLandscape: Bool {
+        let b = UIScreen.main.bounds
+        return b.width > b.height
+    }
+
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        heightConstraint.constant = isLandscape ? 195 : 245
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let land = isLandscape
+        // The system already pads ~17pt above this view, so 36 lands the keys where stock puts them.
+        let barH: CGFloat = 36
+        let gapX: CGFloat = 6, gapY: CGFloat = land ? 5 : 7, bottom: CGFloat = 0
+        let left = view.safeAreaInsets.left + 8, right = view.safeAreaInsets.right + 8
+        let w = (view.bounds.width - left - right - 4 * gapX) / 5
+        let h = (view.bounds.height - barH - bottom - 3 * gapY) / 4
+        let chevronW: CGFloat = expandButton.isHidden ? 0 : 44
+        bar.frame = CGRect(x: 0, y: 0, width: view.bounds.width - chevronW, height: barH)
+        expandButton.frame = CGRect(x: view.bounds.width - 44, y: 0, width: 44, height: barH)
+        grid.frame = view.bounds
+        clipboard.frame = view.bounds
+        view.bringSubviewToFront(grid)
+        view.bringSubviewToFront(expandButton)
+        KeyView.gap = CGSize(width: gapX, height: gapY)
+        for kv in keyViews {
+            let s = kv.spec
+            kv.frame = CGRect(x: left + CGFloat(s.col) * (w + gapX),
+                              y: barH + CGFloat(s.row) * (h + gapY),
+                              width: w,
+                              height: h * CGFloat(s.rowSpan) + gapY * CGFloat(s.rowSpan - 1))
+        }
+    }
+
+    private func buildKeys() {
+        keyViews.forEach { $0.removeFromSuperview() }
+        keyViews = Layout.keys(for: mode, shifted: shifted).map { spec in
+            var selected = false
+            if case let .mode(m) = spec.kind { selected = m == mode }
+            let kv = KeyView(spec: spec, isSelected: selected)
+            kv.host = self
+            view.addSubview(kv)
+            return kv
+        }
+        updateReturnKey()
+        updateArrowKey()
+        view.setNeedsLayout()
+    }
+
+    /// The face-mark key reads 거센소리/된소리 (the cycle order) while there is a consonant it can cycle.
+    private func updateArrowKey() {
+        let caption = mode == .hangul && composer.canCycle ? "거센소리\n된소리" : nil
+        keyViews.first { if case .arrow = $0.spec.kind { return true } else { return false } }?.setCaption(caption)
+    }
+
+    private func updateReturnKey() {
+        let symbol: String
+        switch proxy.returnKeyType {
+        case .search, .google, .yahoo: symbol = "magnifyingglass"
+        case .send: symbol = "arrow.up"
+        default: symbol = "return"
+        }
+        let enter = keyViews.first { if case .enter = $0.spec.kind { return true } else { return false } }
+        enter?.setSymbol(symbol)
+        // Stock: an action key (search, go, send...) is blue, and greyed out while the field is still empty.
+        let usable = proxy.enablesReturnKeyAutomatically != true || proxy.hasText
+        enter?.dimmed = !usable
+        enter?.accent = usable && proxy.returnKeyType != .default
+    }
+
+    override func textDidChange(_ textInput: UITextInput?) {
+        super.textDidChange(textInput)
+        sync()
+        updateReturnKey()
+        updateArrowKey()
+        // Suggestions for the old cursor position are stale once text is selected.
+        if proxy.selectedText?.isEmpty == false { showCandidates([]) }
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // The host sizes the keyboard before our height constraint counts on first show;
+        // re-adding it makes the system pick up the full height.
+        heightConstraint.isActive = false
+        heightConstraint.isActive = true
+    }
+
+    // MARK: Composition
+
+    /// Drop the composition if the text before the cursor no longer ends with it
+    /// (cursor moved, field cleared, another app edited the text).
+    private func sync() {
+        if !composer.isEmpty, !(proxy.documentContextBeforeInput ?? "").hasSuffix(composer.text) {
+            composer.reset()
+        }
+    }
+
+    private func commit() {
+        composer.reset()
+        multiTap = nil
+    }
+
+    /// Mutate the composer and replace only the changed tail in the document.
+    private func compose(_ change: (inout HangulComposer) -> Void) {
+        sync()
+        let old = Array(composer.text)
+        change(&composer)
+        let new = Array(composer.text)
+        var p = 0
+        while p < old.count, p < new.count, old[p] == new[p] { p += 1 }
+        for _ in p..<old.count { proxy.deleteBackward() }
+        if p < new.count { proxy.insertText(String(new[p...])) }
+    }
+
+    private func type(_ s: String) {
+        if mode == .hangul, s.count == 1, let c = s.first, HangulComposer.isJamo(c) {
+            compose { $0.input(c) }
+        } else {
+            commit()
+            proxy.insertText(s)
+        }
+    }
+
+    private func backspace() {
+        multiTap = nil
+        sync()
+        if composer.isEmpty { proxy.deleteBackward() } else { compose { $0.deleteLast() } }
+    }
+
+    private func showCandidates(_ items: [String], replacing count: Int = 0, space: Bool = false) {
+        replaceCount = count
+        hanjaLearn = [:]
+        spaceAfterPick = space
+        bar.show(items)
+        grid.show(items)
+        expandButton.isHidden = items.isEmpty || !clipboard.isHidden
+        setExpanded(false)
+        view.setNeedsLayout()
+    }
+
+    /// The chevron swaps the keys for a grid of every candidate.
+    private func setExpanded(_ on: Bool) {
+        expanded = on
+        // The clipboard panel takes the whole keyboard while it is up.
+        let covered = !clipboard.isHidden
+        grid.isHidden = !on || covered
+        bar.isHidden = on || covered
+        keyViews.forEach { $0.isHidden = on || covered }
+        if covered { expandButton.isHidden = true }
+        expandButton.setImage(UIImage(systemName: on ? "chevron.up" : "chevron.down",
+                                      withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)), for: .normal)
+    }
+
+    private func finishWord() {
+        nextWord.learn(from: proxy.documentContextBeforeInput ?? "")
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        nextWord.save()
+    }
+
+    /// Word completion for the word being typed, from the system spelling dictionary.
+    // ponytail: prefix completion only, no next-word prediction; that needs a language model.
+    private func showCompletions() {
+        let word = String((proxy.documentContextBeforeInput ?? "").reversed().prefix { $0.isLetter }.reversed())
+        if word.isEmpty {
+            // Between words: suggest what usually follows the previous word.
+            return showCandidates(nextWord.predict(after: proxy.documentContextBeforeInput ?? ""), space: true)
+        }
+        guard word.count < 20, let last = word.unicodeScalars.last else { return showCandidates([]) }
+        let language = last.value >= 0x1100 ? "ko" : "en_US"
+        let range = NSRange(location: 0, length: word.utf16.count)
+        // Typo corrections first, then completions of the word as typed.
+        // The user's own dictionary (iOS Text Replacement) wins over everything else.
+        var found: [String] = shortcuts[word.lowercased()] ?? []
+        if checker.rangeOfMisspelledWord(in: word, range: range, startingAt: 0, wrap: false, language: language).location != NSNotFound {
+            found += (checker.guesses(forWordRange: range, in: word, language: language) ?? []).prefix(3)
+        }
+        let system = checker.completions(forPartialWordRange: range, in: word, language: language) ?? []
+        // Words the user has typed before come ahead of the system dictionary.
+        for c in nextWord.complete(word) + system where !found.contains(c) {
+            found.append(c)
+        }
+        showCandidates(Array(found.filter { $0 != word }.prefix(8)), replacing: word.count, space: true)
+    }
+
+    /// Hanja for the selection if there is one, else for the Hangul that ends the space-delimited block before
+    /// the cursor. `continuing` is the Hangul left after a one-syllable pick, so a name converts one character at a time.
+    private func showHanja(continuing rest: String? = nil) {
+        var block = rest ?? proxy.selectedText ?? ""
+        let selected = rest == nil && !block.isEmpty
+        if selected {
+            commit()
+        } else if rest == nil {
+            let run = (proxy.documentContextBeforeInput ?? "").reversed().prefix { !$0.isWhitespace }.prefix(20)
+            block = String(run.prefix(while: Hanja.isHangul).reversed())
+        }
+        let found = Hanja.candidates(for: block)
+        showCandidates(found.map(\.text), replacing: selected ? 0 : block.count)
+        hanjaLearn = Dictionary(found.map { ($0.text, $0.learn) }, uniquingKeysWith: { a, _ in a })
+        if rest == nil { hanjaChain = (block, "") }
+    }
+
+    /// Stock sounds (letter / delete / modifier) and haptic need Full Access; without it only the plain click plays.
+    private func feedback(for spec: KeySpec) {
+        guard hasFullAccess else { return UIDevice.current.playInputClick() }
+        let sound: SystemSoundID
+        switch spec.kind {
+        case .text, .arrow: sound = 1123   // key_press_click; 1104 (Tock) sounded dull
+        case .backspace: sound = 1155
+        default: sound = 1156
+        }
+        AudioServicesPlaySystemSound(sound)
+        haptic.impactOccurred(intensity: hapticIntensity)
+        haptic.prepare()
+    }
+
+    /// Shift applies to one character.
+    private func unshift() {
+        if shifted { shifted = false; buildKeys() }
+    }
+
+    // MARK: KeyHost
+
+    func keyDown(_ spec: KeySpec) {
+        feedback(for: spec)
+        if case .backspace = spec.kind {
+            backspace()
+            repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: false) { [weak self] _ in
+                self?.repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { _ in self?.backspace() }
+            }
+        }
+    }
+
+    func cursorMode(_ on: Bool) {
+        if on { commit(); haptic.impactOccurred(intensity: 1) }
+        UIView.animate(withDuration: 0.15) { self.keyViews.forEach { $0.setBlank(on) } }
+        if !on { showCompletions() }
+    }
+
+    func moveCursor(by offset: Int) {
+        // ponytail: offset counts UTF-16 units, so an emoji takes two steps; walk grapheme clusters if that bothers.
+        proxy.adjustTextPosition(byCharacterOffset: offset)
+    }
+
+    /// Up/down for the space trackpad. Keyboards only get a character-offset API, so lines are found from the text.
+    // ponytail: only real line breaks are visible here; inside a soft-wrapped paragraph a "line" is assumed to be
+    // `wrap` characters, so the column drifts. The host's real layout isn't available to an extension.
+    func moveCursor(lines: Int) {
+        let wrap = 20
+        for _ in 0..<abs(lines) {
+            let before = proxy.documentContextBeforeInput ?? "", after = proxy.documentContextAfterInput ?? ""
+            let col = before.reversed().prefix { !$0.isNewline }.count
+            let rest = String(after.prefix { !$0.isNewline })
+            var chars = ""
+            if lines < 0 {
+                if col >= wrap {
+                    chars = String(before.suffix(wrap))
+                } else {
+                    // To the same column of the previous line, or to the line start when there is none.
+                    let above = before.dropLast(col)
+                    let prev = above.dropLast().reversed().prefix { !$0.isNewline }.count
+                    chars = String(before.suffix(above.isEmpty ? col : col + 1 + max(prev % wrap - col, 0)))
+                }
+            } else if rest.count >= wrap {
+                chars = String(rest.prefix(wrap))
+            } else {
+                let below = after.dropFirst(rest.count)
+                chars = rest + (below.isEmpty ? "" : String(below.prefix(1 + min(col % wrap, below.dropFirst().prefix { !$0.isNewline }.count))))
+            }
+            guard !chars.isEmpty else { return }
+            proxy.adjustTextPosition(byCharacterOffset: (lines < 0 ? -1 : 1) * chars.utf16.count)
+        }
+    }
+
+    func keyCancelled(_ spec: KeySpec) {
+        repeatTimer?.invalidate()
+        repeatTimer = nil
+    }
+
+    func keyUp(_ spec: KeySpec, flick: Dir?) {
+        keyCancelled(spec)
+        var keepBar = false
+        defer { if !keepBar { showCompletions() }; updateArrowKey(); updateReturnKey() }
+
+        if case .arrow = spec.kind, flick == .north {
+            multiTap = nil
+            showHanja()
+            keepBar = true
+            return
+        }
+        if let flick, let s = spec.flicks[flick] {
+            multiTap = nil
+            type(s)
+            unshift()
+            return
+        }
+        switch spec.kind {
+        case let .text(taps, cycles):
+            guard cycles, taps.count > 1 else { multiTap = nil; type(taps[0]); unshift(); return }
+            let now = CACurrentMediaTime()
+            var index = 0
+            if let m = multiTap, m.label == spec.label, now - m.time < 1 {
+                proxy.deleteBackward()
+                index = (m.index + 1) % taps.count
+            } else {
+                commit()
+            }
+            proxy.insertText(taps[index])
+            multiTap = (spec.label, index, now)
+        case .arrow:
+            multiTap = nil
+            sync()
+            if composer.canCycle {
+                compose { $0.cycleLast() }
+            } else {
+                showCandidates(Self.emoticons)
+                keepBar = true
+            }
+        case .backspace:
+            break // handled on key down
+        case .space:
+            commit()
+            finishWord()
+            proxy.insertText(" ")
+        case .enter:
+            guard proxy.enablesReturnKeyAutomatically != true || proxy.hasText else { break }
+            commit()
+            finishWord()
+            proxy.insertText("\n")
+        case .clipboard:
+            // Island Tray's clipboard board as cards, in place of the keys.
+            commit()
+            clipboard.reload(fullAccess: hasFullAccess)
+            clipboard.isHidden = false
+            showCandidates([])
+            keepBar = true
+        case .shift:
+            shifted.toggle()
+            buildKeys()
+        case let .mode(m):
+            commit()
+            if m != mode { mode = m; shifted = false; buildKeys() }
+        }
+    }
+}
