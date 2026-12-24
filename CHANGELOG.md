@@ -8,6 +8,21 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.2] — 2026-12-25
+
+### Added
+- Holding the keyboard's clipboard key opens IslandTray on its clipboard
+  board. A tap still shows the cards in the keyboard.
+- Picking a candidate in the keyboard now clicks and taps like a key.
+- The settings opened from the App Drawer page have a back button to the
+  main settings.
+
+### Fixed
+- Photos did not reach the keyboard's clipboard cards on a real device: every
+  original was handed over in one piece, which was too much at once. The
+  keyboard now gets a small list, and each original separately. Open
+  IslandTray once after updating so it hands the board over again.
+
 ## [1.13.1] — 2026-12-25
 
 ### Fixed
