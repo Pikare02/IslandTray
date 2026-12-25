@@ -8,6 +8,13 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.15] — 2026-12-25
+
+### Fixed
+- More cases where a keyboard that was already open could keep or write
+  back typing history after it was cleared: it now checks for a pending
+  clear before remembering a pick and before saving on dismissal.
+
 ## [1.13.14] — 2026-12-25
 
 ### Added
