@@ -8,6 +8,17 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.7] — 2026-12-25
+
+### Changed
+- **The keyboard's candidate list rolls open and shut.** Tapping the chevron
+  unrolls every candidate down over the keys and rolls it back up, with the
+  chevron turning, where it used to swap in an instant. Picking a candidate
+  or typing still closes it at once.
+
+### Fixed
+- The first row of the opened candidate list was blurred on iOS 26.
+
 ## [1.13.6] — 2026-12-25
 
 ### Fixed
