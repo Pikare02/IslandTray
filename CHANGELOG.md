@@ -8,6 +8,18 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.14] — 2026-12-25
+
+### Added
+- A sync button in the keyboard's clipboard screen. It opens Island Tray,
+  which hands its clipboard to the keyboard again, removes what was erased
+  on the keyboard and syncs with iCloud right away. Back in the other app,
+  the open clipboard screen shows the result.
+
+### Changed
+- Island Tray syncs with iCloud the moment it comes to the front, instead of
+  up to 15 seconds later.
+
 ## [1.13.13] — 2026-12-25
 
 ### Fixed
