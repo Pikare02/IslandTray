@@ -29,8 +29,12 @@ extension KeyboardClipboard {
 
     static func publish(_ items: [TrayItem]) {
         guard TraySettings().flickKeyboardEnabled else { return }
-        let newest = items.filter { $0.boardOrTray == .clipboard }.sorted { $0.addedAt > $1.addedAt }
+        let board = items.filter { $0.boardOrTray == .clipboard }.sorted { $0.addedAt > $1.addedAt }
         queue.async {
+            // What the keyboard removed stays out, even before the app has removed it from the board.
+            // ponytail: a card removed on the keyboard during this write is lost from the note; it comes back once.
+            let gone = deleted
+            let newest = board.filter { !gone.contains($0.id.uuidString) }
             let before = publishedIDs()
             // A card's picture is made once: decoding every photo again on each change is what made this slow.
             var thumbs: [String: Data] = [:]
@@ -75,7 +79,7 @@ extension KeyboardClipboard {
             settings.forgetWords = TraySettings.store.integer(forKey: "keyboardForgetWords")
             settings.forgetHanja = TraySettings.store.integer(forKey: "keyboardForgetHanja")
             entries.append([settingsType: settings.bytes])
-            UIPasteboard(name: pasteboardName, create: true)?.items = entries
+            UIPasteboard(name: pasteboardName, create: true)?.items = noting(deleted: gone, in: entries)
             TraySettings.store.set(sizes.filter { kept.contains($0.key) }, forKey: recordKey)
         }
     }
@@ -91,6 +95,14 @@ extension KeyboardClipboard {
     /// shortcut waits on this: its process is suspended the moment it ends.
     static func flush() async {
         await withCheckedContinuation { done in queue.async { done.resume() } }
+    }
+
+    /// The app has removed `ids` from its board: they need no note any more.
+    static func forgetDeleted(_ ids: [String]) {
+        queue.async {
+            guard let board = UIPasteboard(name: pasteboardName, create: false) else { return }
+            board.items = noting(deleted: deleted.filter { !ids.contains($0) }, in: board.items)
+        }
     }
 
     static func unpublish() {

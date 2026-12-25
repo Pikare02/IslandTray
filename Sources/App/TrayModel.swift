@@ -502,6 +502,15 @@ final class TrayModel {
         }
     }
 
+    /// Removes the clipboard cards the user deleted from the keyboard while the app was away.
+    func removeDeletedOnKeyboard() async {
+        let ids = KeyboardClipboard.deleted
+        guard !ids.isEmpty else { return }
+        for item in items where ids.contains(item.id.uuidString) { await remove(item) }
+        // Only the ones handled: the keyboard may have noted another meanwhile.
+        KeyboardClipboard.forgetDeleted(ids)
+    }
+
     func remove(_ item: TrayItem) async {
         // Never downloaded: there is nothing here to remove, only the entry
         // in the sync folder.

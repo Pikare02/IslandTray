@@ -179,6 +179,7 @@ struct TrayView: View {
                     // intent may have changed what is on disk since this view
                     // last read it.
                     await model.refresh()
+                    await model.removeDeletedOnKeyboard()
                     await model.flushExported()
                     // Whatever the user sent here through another app's
                     // "ファイルに保存" while we were away.

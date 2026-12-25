@@ -32,4 +32,32 @@ final class KeyboardClipboardTests: XCTestCase {
         XCTAssertEqual(Array(try Data(contentsOf: store.payloadURL(for: onBoard)).prefix(4)), [0x89, 0x50, 0x4E, 0x47])
         XCTAssertEqual(try store.add(copyingFrom: url, suggestedName: "a.jpg", uti: "public.jpeg").uti, "public.jpeg")
     }
+
+    func testDeletingACardOnTheKeyboardRemovesThatCardOnly() throws {
+        let board = try XCTUnwrap(UIPasteboard(name: KeyboardClipboard.pasteboardName, create: true))
+        let before = board.items
+        defer { board.items = before }
+        func item(_ id: String, _ extra: [String: Any]) throws -> [String: Any] {
+            let meta = try JSONEncoder().encode(KeyboardClipboard.Meta(id: id, name: id, uti: "public.plain-text"))
+            return extra.merging([KeyboardClipboard.metaType: meta]) { a, _ in a }
+        }
+        board.items = [
+            try item("photo", [KeyboardClipboard.thumbType: Data([1, 2, 3])]),
+            try item("address", [KeyboardClipboard.textType: Data("a".utf8)]),
+            try item("king", [KeyboardClipboard.textType: Data("b".utf8)]),
+            [KeyboardClipboard.settingsType: KeyboardClipboard.Settings().bytes],
+        ]
+        let photo = try XCTUnwrap(KeyboardClipboard.cards()?.first)
+        XCTAssertEqual(photo.id, "photo")
+
+        KeyboardClipboard.delete(photo)
+
+        XCTAssertEqual(KeyboardClipboard.cards()?.map(\.id), ["address", "king"])
+        XCTAssertEqual(KeyboardClipboard.cards()?.map(\.text), ["a", "b"])
+        XCTAssertEqual(KeyboardClipboard.deleted, ["photo"])
+        KeyboardClipboard.delete(try XCTUnwrap(KeyboardClipboard.cards()?.first))
+        XCTAssertEqual(KeyboardClipboard.deleted, ["photo", "address"])
+        XCTAssertEqual(KeyboardClipboard.cards()?.map(\.id), ["king"])
+        XCTAssertEqual(KeyboardClipboard.settings.haptic, 3)
+    }
 }

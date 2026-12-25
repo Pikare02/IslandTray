@@ -91,6 +91,35 @@ enum KeyboardClipboard {
         }
     }
 
+    /// Ids of the cards the keyboard removed, one per line, in an item of their own in the card list.
+    /// The keyboard cannot reach the app's board, and a pasteboard the keyboard made itself did not
+    /// reach the app: the list is the one thing both read. The app leaves these cards out of what it
+    /// hands over, and removes them from its board when it is next in front.
+    static let deletedType = "com.pikare.islandtray.keyboard.deleted"
+
+    static var deleted: [String] {
+        let found = UIPasteboard(name: pasteboardName, create: false)?
+            .data(forPasteboardType: deletedType, inItemSet: nil)?.first as? Data
+        return found.flatMap { String(data: $0, encoding: .utf8) }?.split(separator: "\n").map(String.init) ?? []
+    }
+
+    /// The card list with `ids` noted as removed: none of their cards, and one item naming them.
+    static func noting(deleted ids: [String], in items: [[String: Any]]) -> [[String: Any]] {
+        let kept = items.filter { item in
+            guard item[deletedType] == nil else { return false }
+            let id = (item[metaType] as? Data).flatMap { try? JSONDecoder().decode(Meta.self, from: $0) }?.id
+            return id.map { !ids.contains($0) } ?? true
+        }
+        return ids.isEmpty ? kept : kept + [[deletedType: Data(ids.joined(separator: "\n").utf8)]]
+    }
+
+    /// The keyboard's side of removing a card: gone from its list now, from the app's board later.
+    static func delete(_ card: Card) {
+        guard let board = UIPasteboard(name: pasteboardName, create: false) else { return }
+        board.items = noting(deleted: deleted + [card.id], in: board.items)
+        UIPasteboard.remove(withName: originalName(card.id))
+    }
+
     /// Puts a non-text card's original on the system clipboard, for the user to paste.
     static func copyToSystem(_ card: Card) -> Bool {
         // Whatever type the app stored it under: an oversized photo arrives as a JPEG, not as `card.uti`.

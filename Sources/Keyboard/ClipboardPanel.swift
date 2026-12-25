@@ -22,6 +22,19 @@ final class ClipboardPanel: UIView {
     private let paste = ClipboardPanel.barButton(pasteKey)
     private let delete = ClipboardPanel.barButton(deleteKey)
     private var cards: [KeyboardClipboard.Card] = []
+    /// Shown over a card that is held; tapping it removes the card.
+    private let erase: UIButton = {
+        var config = UIButton.Configuration.filled()
+        config.title = "지우기"
+        config.image = UIImage(systemName: "trash", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13))
+        config.imagePadding = 4
+        config.baseBackgroundColor = .systemRed
+        config.cornerStyle = .capsule
+        return UIButton(configuration: config)
+    }()
+    private var erasing: Int?
+    /// The cards' views, in the order of `cards`. Not `scroll.subviews`: a scroll view keeps views of its own there.
+    private var cardViews: [UIView] = []
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -57,6 +70,15 @@ final class ClipboardPanel: UIView {
                 self.status.text = "붙여넣을 텍스트가 없습니다"
             }
         }, for: .touchUpInside)
+        erase.addAction(UIAction { [weak self] _ in
+            guard let self, let i = self.erasing, self.cards.indices.contains(i) else { return }
+            self.host?.keyDown(Self.cardKey)
+            KeyboardClipboard.delete(self.cards[i])
+            let at = self.scroll.contentOffset
+            self.reload(fullAccess: true)
+            self.scroll.contentOffset = at
+            self.status.text = "지웠습니다"
+        }, for: .touchUpInside)
         [scroll, message, status, close, paste, delete].forEach(addSubview)
     }
 
@@ -83,17 +105,37 @@ final class ClipboardPanel: UIView {
         } else {
             message.text = cards.isEmpty ? "Island Tray 클립보드에 텍스트나 이미지가 없습니다." : nil
         }
-        scroll.subviews.forEach { $0.removeFromSuperview() }
+        erasing = nil
+        cardViews.forEach { $0.removeFromSuperview() }
+        erase.removeFromSuperview()
+        cardViews = []
         for (i, card) in cards.enumerated() {
             let view = Self.cardView(card)
             view.addAction(UIAction { [weak self] _ in self?.pick(i) }, for: .touchUpInside)
+            view.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(held)))
             scroll.addSubview(view)
+            cardViews.append(view)
         }
         scroll.contentOffset = .zero
         setNeedsLayout()
     }
 
+    @objc private func held(_ press: UILongPressGestureRecognizer) {
+        guard press.state == .began, let card = press.view,
+              let i = cardViews.firstIndex(of: card) else { return }
+        host?.keyDown(Self.cardKey)
+        erasing = i
+        erase.sizeToFit()
+        erase.center = card.center
+        scroll.addSubview(erase)
+    }
+
     private func pick(_ i: Int) {
+        // A tap elsewhere puts the erase button away.
+        if erasing != nil {
+            erasing = nil
+            return erase.removeFromSuperview()
+        }
         host?.keyDown(Self.cardKey)
         let card = cards[i]
         if let text = card.text {
@@ -146,7 +188,7 @@ final class ClipboardPanel: UIView {
         message.frame = scroll.frame.insetBy(dx: 24, dy: 0)
         // Wide enough to read a few lines, narrow enough that the next card shows it scrolls.
         let cardW = min(170, (bounds.width - 3 * pad) / 2.3)
-        for (i, view) in scroll.subviews.enumerated() {
+        for (i, view) in cardViews.enumerated() {
             view.frame = CGRect(x: left + CGFloat(i) * (cardW + pad), y: 0, width: cardW, height: cardH)
             if let label = view.viewWithTag(Self.textTag) {
                 // Top-aligned: as tall as the text needs, up to the card.
@@ -154,7 +196,7 @@ final class ClipboardPanel: UIView {
                 label.frame = CGRect(x: box.minX, y: box.minY, width: box.width, height: min(box.height, label.sizeThatFits(box.size).height))
             }
         }
-        scroll.contentSize = CGSize(width: left + CGFloat(scroll.subviews.count) * (cardW + pad) + safeAreaInsets.right, height: cardH)
+        scroll.contentSize = CGSize(width: left + CGFloat(cardViews.count) * (cardW + pad) + safeAreaInsets.right, height: cardH)
         let y = bounds.height - barH - pad
         close.frame = CGRect(x: left, y: y, width: keyW, height: barH)
         delete.frame = CGRect(x: right - keyW, y: y, width: keyW, height: barH)
