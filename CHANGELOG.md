@@ -8,6 +8,17 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.11] — 2026-12-25
+
+### Added
+- The keyboard's settings can clear what it learned: everything, only the
+  word predictions, or only the hanja picks. Each asks first, and takes
+  effect the next time the keyboard opens.
+
+### Changed
+- The keyboard's word predictions remember only the words picked from the
+  candidates, no longer every word typed.
+
 ## [1.13.10] — 2026-12-25
 
 ### Changed
