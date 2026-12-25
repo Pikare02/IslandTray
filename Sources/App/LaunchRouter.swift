@@ -5,6 +5,8 @@ enum LaunchRoute: Equatable {
     case drawer
     /// The keyboard's clipboard key, held.
     case clipboard
+    /// The keyboard's clipboard key, flicked up.
+    case keyboardSettings
     case launch(UUID)
     /// A tray thumbnail tapped in the island: preview that item.
     case open(UUID)
@@ -24,6 +26,7 @@ enum LaunchRouter {
         case "drop": return .drop
         case "drawer": return .drawer
         case "clipboard": return .clipboard
+        case "keyboard-settings": return .keyboardSettings
         case "launch", "open":
             let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
             guard let raw = comps?.queryItems?.first(where: { $0.name == "item" })?.value,
@@ -55,6 +58,7 @@ extension Notification.Name {
     static let openDrawer = Notification.Name("openDrawer")
     static let openTray = Notification.Name("openTray")
     static let openClipboard = Notification.Name("openClipboard")
+    static let openKeyboardSettings = Notification.Name("openKeyboardSettings")
     /// `object` is the tray item's UUID.
     static let openTrayItem = Notification.Name("openTrayItem")
 }

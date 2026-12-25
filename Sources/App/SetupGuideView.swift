@@ -244,9 +244,18 @@ struct SetupGuideView: View {
                 }
             }
             .onAppear { diagnostics = DropDiagnostics.lines }
-            .navigationDestination(for: String.self) { _ in
-                // Reached from the drawer, this is the first thing on screen, so it closes the sheet itself too.
-                LabsSettingsView().toolbar {
+            .navigationDestination(for: String.self) { screen in
+                // Reached from the drawer or the keyboard, this is the first thing on screen, so it closes the sheet itself too.
+                Group {
+                    if screen == "keyboard" {
+                        List { KeyboardSettingsSection() }
+                            .navigationTitle(L.s("keyboard.settings.title"))
+                            .navigationBarTitleDisplayMode(.inline)
+                    } else {
+                        LabsSettingsView()
+                    }
+                }
+                .toolbar {
                     if let close {
                         ToolbarItem(placement: .confirmationAction) {
                             Button(L.s("common.done"), action: close)
@@ -359,8 +368,6 @@ struct LabsSettingsView: View {
     // Literal keys, matching the convention `DrawerEditorView` already uses
     // for these same App Group keys (`TraySettings.Keys` is private).
     @AppStorage("appDrawerEnabled", store: TraySettings.store) private var appDrawerEnabled = false
-    @AppStorage("flickKeyboardEnabled", store: TraySettings.store) private var flickKeyboardEnabled = false
-    @AppStorage("keyboardSpacesAfterPick", store: TraySettings.store) private var keyboardSpacesAfterPick = true
     @AppStorage("showAppNames", store: TraySettings.store) private var showAppNames = true
     @AppStorage("lockScreenShowsDrawer", store: TraySettings.store) private var lockScreenShowsDrawer = false
     @AppStorage("emptyStateShowsWeather", store: TraySettings.store) private var emptyStateShowsWeather = false
@@ -448,25 +455,7 @@ struct LabsSettingsView: View {
             } header: {
                 Text(L.s("drawer.settings.title"))
             }
-            Section {
-                Toggle(L.s("keyboard.settings.enable"), isOn: $flickKeyboardEnabled)
-                    .onChange(of: flickKeyboardEnabled) { _, on in
-                        // Hands the board over now, or takes the keyboard's copy away.
-                        if on { KeyboardClipboard.publish((try? TrayStore.shared.load()) ?? []) } else { KeyboardClipboard.unpublish() }
-                    }
-                if flickKeyboardEnabled {
-                    Toggle(L.s("keyboard.settings.autoSpace"), isOn: $keyboardSpacesAfterPick)
-                        .onChange(of: keyboardSpacesAfterPick) { _, _ in KeyboardClipboard.publishSettings() }
-                    Text(L.s("keyboard.settings.steps")).font(.callout)
-                    Button(L.s("keyboard.settings.openSettings")) {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                    }
-                }
-            } header: {
-                Text(L.s("keyboard.settings.title"))
-            } footer: {
-                Text(L.s("keyboard.settings.footer"))
-            }
+            KeyboardSettingsSection()
         }
         .navigationTitle(L.s("settings.labs"))
         .navigationBarTitleDisplayMode(.inline)
@@ -590,5 +579,52 @@ struct LabsSettingsView: View {
         drawerBackgroundHex = hex
         AccentColor.remember(hex, key: AccentColor.backgroundRecentsKey)
         drawerBgColor = AccentColor.color(forHex: hex) ?? .black
+    }
+}
+
+/// The flick keyboard's settings: a section of Labs, and a screen of its own when the keyboard asks for it.
+struct KeyboardSettingsSection: View {
+    @AppStorage("flickKeyboardEnabled", store: TraySettings.store) private var flickKeyboardEnabled = false
+    @AppStorage("keyboardSpacesAfterPick", store: TraySettings.store) private var keyboardSpacesAfterPick = true
+    @AppStorage("keyboardHapticLevel", store: TraySettings.store) private var hapticLevel = 3
+    @AppStorage("keyboardSoundLevel", store: TraySettings.store) private var soundLevel = 4
+
+    var body: some View {
+        Section {
+            Toggle(L.s("keyboard.settings.enable"), isOn: $flickKeyboardEnabled)
+                .onChange(of: flickKeyboardEnabled) { _, on in
+                    // Hands the board over now, or takes the keyboard's copy away.
+                    if on { KeyboardClipboard.publish((try? TrayStore.shared.load()) ?? []) } else { KeyboardClipboard.unpublish() }
+                }
+            if flickKeyboardEnabled {
+                Toggle(L.s("keyboard.settings.autoSpace"), isOn: $keyboardSpacesAfterPick)
+                    .onChange(of: keyboardSpacesAfterPick) { _, _ in KeyboardClipboard.publishSettings() }
+                level(L.s("keyboard.settings.haptic"), $hapticLevel)
+                level(L.s("keyboard.settings.sound"), $soundLevel)
+                Text(L.s("keyboard.settings.steps")).font(.callout)
+                Button(L.s("keyboard.settings.openSettings")) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+            }
+        } header: {
+            Text(L.s("keyboard.settings.title"))
+        } footer: {
+            Text(L.s("keyboard.settings.footer"))
+        }
+    }
+
+    /// Off at the left end, then four steps.
+    private func level(_ title: String, _ value: Binding<Int>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+            Slider(value: Binding(get: { Double(value.wrappedValue) }, set: { value.wrappedValue = Int($0) }), in: 0...4, step: 1) {
+                Text(title)
+            } minimumValueLabel: {
+                Text(L.s("common.off")).font(.caption)
+            } maximumValueLabel: {
+                Image(systemName: "plus").font(.caption)
+            }
+            .onChange(of: value.wrappedValue) { _, _ in KeyboardClipboard.publishSettings() }
+        }
     }
 }

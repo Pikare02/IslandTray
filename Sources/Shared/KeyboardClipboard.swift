@@ -21,14 +21,35 @@ enum KeyboardClipboard {
     /// Small JPEG of an image card.
     static let thumbType = "com.pikare.islandtray.keyboard.thumb"
 
-    /// The app's keyboard switches, which the keyboard cannot read from the
-    /// app's own settings either. One byte each.
-    static let settingsName = UIPasteboard.Name("com.pikare.islandtray.keyboard-settings")
-    static let spaceAfterPickType = "com.pikare.islandtray.keyboard.space-after-pick"
+    /// The app's keyboard settings, which the keyboard cannot read from the
+    /// app's own defaults either: one byte each, in an item of their own at
+    /// the end of the card list. A pasteboard of their own did not reach the
+    /// keyboard on a real device, and this list is the one that does.
+    static let settingsType = "com.pikare.islandtray.keyboard.settings"
 
-    /// Whether picking a completion adds a space. On until the app says otherwise.
-    static var spacesAfterPick: Bool {
-        UIPasteboard(name: settingsName, create: false)?.data(forPasteboardType: spaceAfterPickType)?.first != 0
+    struct Settings {
+        /// Whether picking a completion adds a space.
+        var spacesAfterPick = true
+        /// 0 (off) to 4.
+        var haptic = 3, sound = 4
+
+        init(_ bytes: Data? = nil) {
+            guard let bytes = bytes.map(Array.init), bytes.count >= 3 else { return }
+            spacesAfterPick = bytes[0] != 0
+            haptic = min(Int(bytes[1]), 4)
+            sound = min(Int(bytes[2]), 4)
+        }
+
+        var bytes: Data { Data([spacesAfterPick ? 1 : 0, UInt8(haptic), UInt8(sound)]) }
+    }
+
+    /// What the app last said, as the keyboard reads it. Kept in the
+    /// keyboard's own defaults too, for when the list is not there to ask.
+    static var settings: Settings {
+        let found = UIPasteboard(name: pasteboardName, create: false)?
+            .data(forPasteboardType: settingsType, inItemSet: nil)?.first as? Data
+        if let found { UserDefaults.standard.set(found, forKey: settingsType) }
+        return Settings(found ?? UserDefaults.standard.data(forKey: settingsType))
     }
 
     struct Meta: Codable {

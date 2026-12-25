@@ -206,6 +206,18 @@ struct TraySettings {
         nonmutating set { defaults.set(newValue, forKey: Keys.keyboardSpacesAfterPick) }
     }
 
+    /// How strong the keyboard's key haptic is, 0 (off) to 4. Default 3, the strength it had before there was a setting.
+    var keyboardHapticLevel: Int {
+        get { defaults.object(forKey: "keyboardHapticLevel") as? Int ?? 3 }
+        nonmutating set { defaults.set(newValue, forKey: "keyboardHapticLevel") }
+    }
+
+    /// How loud the keyboard's key sound is, 0 (off) to 4. Default 4, the stock sound as it is.
+    var keyboardSoundLevel: Int {
+        get { defaults.object(forKey: "keyboardSoundLevel") as? Int ?? 4 }
+        nonmutating set { defaults.set(newValue, forKey: "keyboardSoundLevel") }
+    }
+
     /// Whether the drawer draws each app's name under its icon. Default `true`.
     var showAppNames: Bool {
         get { defaults.object(forKey: Keys.showAppNames) as? Bool ?? true }

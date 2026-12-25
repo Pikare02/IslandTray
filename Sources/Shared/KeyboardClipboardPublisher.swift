@@ -68,15 +68,20 @@ extension KeyboardClipboard {
             for id in before.subtracting(kept) { UIPasteboard.remove(withName: originalName(id)) }
             // The switch may have gone off while the files were being read.
             guard TraySettings().flickKeyboardEnabled else { return }
-            UIPasteboard(name: pasteboardName, create: true)?.items = entries
+            var settings = Settings()
+            settings.spacesAfterPick = TraySettings().keyboardSpacesAfterPick
+            settings.haptic = TraySettings().keyboardHapticLevel
+            settings.sound = TraySettings().keyboardSoundLevel
+            UIPasteboard(name: pasteboardName, create: true)?.items = entries + [[settingsType: settings.bytes]]
             TraySettings.store.set(sizes.filter { kept.contains($0.key) }, forKey: recordKey)
         }
     }
 
-    /// Hands the keyboard its switches. Nothing private in them, so they stay when the board is erased.
+    /// Hands the keyboard its settings: they travel with the card list, so the list is written again.
     static func publishSettings() {
-        UIPasteboard(name: settingsName, create: true)?
-            .setData(Data([TraySettings().keyboardSpacesAfterPick ? 1 : 0]), forPasteboardType: spaceAfterPickType)
+        // Where 1.13.4 to 1.13.7 kept them.
+        UIPasteboard.remove(withName: UIPasteboard.Name("com.pikare.islandtray.keyboard-settings"))
+        publish((try? TrayStore.shared.load()) ?? [])
     }
 
     /// Returns once everything asked for so far is with the keyboard. A

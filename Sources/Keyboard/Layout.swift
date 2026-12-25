@@ -26,7 +26,7 @@ enum Layout {
             KeySpec(label: "#123", kind: .mode(.number), isFunction: true, col: 0, row: 0),
             KeySpec(label: "ABC", kind: .mode(.english), isFunction: true, col: 0, row: 1),
             KeySpec(label: "한글", kind: .mode(.hangul), isFunction: true, col: 0, row: 2),
-            KeySpec(label: "", symbol: "clipboard", kind: .clipboard, isFunction: true, col: 0, row: 3),
+            KeySpec(label: "", symbol: "clipboard", kind: .clipboard, flicks: [.north: "설정"], isFunction: true, col: 0, row: 3),
             KeySpec(symbol: "delete.backward", kind: .backspace, isFunction: true, col: 4, row: 0),
             KeySpec(symbol: "return", kind: .enter, isFunction: true, col: 4, row: 2, rowSpan: 2),
             KeySpec(label: "띄어쓰기", kind: .space, isFunction: true, col: 4, row: 1),

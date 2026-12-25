@@ -14,6 +14,7 @@ struct TrayView: View {
     @State private var availableUpdate: UpdateChecker.Update?
     /// Which tab is up; the island's "more" link switches to the drawer.
     @State private var tab = "tray"
+    @State private var showsKeyboardSettings = false
     /// Labs: the drawer tab only exists while the feature is on.
     @AppStorage("appDrawerEnabled", store: TraySettings.store) private var appDrawerEnabled = false
     /// A tray item the island asked to preview, until the tray board opens it.
@@ -143,6 +144,10 @@ struct TrayView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .openTray)) { _ in tab = "tray" }
         .onReceive(NotificationCenter.default.publisher(for: .openClipboard)) { _ in tab = "clipboard" }
+        .onReceive(NotificationCenter.default.publisher(for: .openKeyboardSettings)) { _ in showsKeyboardSettings = true }
+        .sheet(isPresented: $showsKeyboardSettings) {
+            SetupGuideView(model: model, path: ["keyboard"], close: { showsKeyboardSettings = false })
+        }
         .onReceive(NotificationCenter.default.publisher(for: .openTrayItem)) { note in
             guard let id = note.object as? UUID else { return }
             tab = "tray"
@@ -164,6 +169,11 @@ struct TrayView: View {
                 // Same reason as in the drop handler: a drag that left with
                 // the app can leave the highlight behind it.
                 isTargeted = false
+                // The keyboard's copy again, each time the app is in front: a
+                // write made while a shortcut ran in the background may not
+                // have landed, and this is what the keyboard's held clipboard
+                // key brings the app forward for.
+                KeyboardClipboard.publishSettings()
                 Task {
                     // First: everything below works from `items`, and an
                     // intent may have changed what is on disk since this view

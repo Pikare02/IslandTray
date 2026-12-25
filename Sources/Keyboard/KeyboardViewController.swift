@@ -1,3 +1,4 @@
+import AVFoundation
 import AudioToolbox
 import UIKit
 
@@ -143,7 +144,10 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     // A short, crisp tick on touch down. Tune style/intensity here if it feels off on device:
     // .light felt muffled, .rigid is the sharpest style.
     private let haptic = UIImpactFeedbackGenerator(style: .rigid)
-    private let hapticIntensity: CGFloat = 0.7
+    /// The app's keyboard settings: read when the keyboard comes up, when its app comes back to the
+    /// front, and at each pick -- a keyboard left on screen while they changed is not shown again.
+    private var settings = KeyboardClipboard.Settings()
+    private var players: [SystemSoundID: AVAudioPlayer] = [:]
 
     private var proxy: UITextDocumentProxy { textDocumentProxy }
 
@@ -198,12 +202,16 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
             // Off in the app's Labs settings: particles usually follow a word directly in Korean.
             // Asked at each pick: a keyboard left up while the switch was changed is not shown again, so
             // reading it when the keyboard appears kept the old answer.
-            guard KeyboardClipboard.spacesAfterPick else { return self.showCandidates([]) }
+            self.settings = KeyboardClipboard.settings
+            guard self.settings.spacesAfterPick else { return self.showCandidates([]) }
             // A picked word is a finished word: space, then what usually follows it.
             self.proxy.insertText(" ")
             self.showCompletions()
         }
         loadShortcuts()
+        NotificationCenter.default.addObserver(forName: .NSExtensionHostWillEnterForeground, object: nil, queue: .main) { [weak self] _ in
+            self?.settings = KeyboardClipboard.settings
+        }
         heightConstraint = view.heightAnchor.constraint(equalToConstant: 245)
         heightConstraint.priority = .init(999)
         heightConstraint.isActive = true
@@ -395,6 +403,11 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         nextWord.learn(from: proxy.documentContextBeforeInput ?? "")
     }
 
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        settings = KeyboardClipboard.settings
+    }
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         nextWord.save()
@@ -451,9 +464,31 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         case .backspace: sound = 1155
         default: sound = 1156
         }
-        AudioServicesPlaySystemSound(sound)
-        haptic.impactOccurred(intensity: hapticIntensity)
+        play(sound)
+        guard settings.haptic > 0 else { return }
+        haptic.impactOccurred(intensity: [0, 0.25, 0.45, 0.7, 1][settings.haptic])
         haptic.prepare()
+    }
+
+    /// At full volume this is the stock sound itself. A system sound has no volume, so a quieter one is the
+    /// same file through a player; where that file cannot be opened the stock sound plays as it is.
+    private func play(_ sound: SystemSoundID) {
+        guard settings.sound > 0 else { return }
+        guard settings.sound < 4, let player = player(for: sound) else { return AudioServicesPlaySystemSound(sound) }
+        player.volume = [0, 0.12, 0.3, 0.6][settings.sound]
+        player.currentTime = 0
+        player.play()
+    }
+
+    private func player(for sound: SystemSoundID) -> AVAudioPlayer? {
+        if let player = players[sound] { return player }
+        let name = [1123: "key_press_click", 1155: "key_press_delete"][sound] ?? "key_press_modifier"
+        // Ambient: over whatever is playing, and silent with the ring switch, as a key click is.
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        guard let player = try? AVAudioPlayer(contentsOf: URL(fileURLWithPath: "/System/Library/Audio/UISounds/\(name).caf")) else { return nil }
+        player.prepareToPlay()
+        players[sound] = player
+        return player
     }
 
     /// Shift applies to one character.
@@ -485,8 +520,8 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     private var openedApp = false
 
     /// Keyboards have no `UIApplication.shared`; the one up the responder chain opens the URL.
-    private func openApp() {
-        guard let url = URL(string: "islandtray://clipboard") else { return }
+    private func openApp(_ screen: String = "clipboard") {
+        guard let url = URL(string: "islandtray://\(screen)") else { return }
         var responder: UIResponder? = self
         while let r = responder {
             if let app = r as? UIApplication { return app.open(url, options: [:], completionHandler: nil) }
@@ -543,6 +578,8 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     func keyUp(_ spec: KeySpec, flick: Dir?) {
         keyCancelled(spec)
         if openedApp { openedApp = false; return }
+        // Flicked up: the keyboard's settings, which live in the app.
+        if case .clipboard = spec.kind, flick == .north { return openApp("keyboard-settings") }
         var keepBar = false
         defer { if !keepBar { showCompletions() }; updateArrowKey(); updateReturnKey() }
 

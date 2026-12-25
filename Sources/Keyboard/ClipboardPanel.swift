@@ -9,6 +9,7 @@ final class ClipboardPanel: UIView {
     weak var host: KeyHost?
 
     private static let closeKey = KeySpec(symbol: "keyboard", kind: .shift, isFunction: true)
+    private static let pasteKey = KeySpec(symbol: "doc.on.clipboard", kind: .shift, isFunction: true)
     private static let deleteKey = KeySpec(symbol: "delete.backward", kind: .backspace, isFunction: true)
     private static let textTag = 1
     private static let cardKey = KeySpec(kind: .text(taps: [], cycles: false))
@@ -17,6 +18,8 @@ final class ClipboardPanel: UIView {
     private let message = UILabel()
     private let status = UILabel()
     private let close = ClipboardPanel.barButton(closeKey)
+    /// Types what the phone itself has copied, which is not on Island Tray's board until it is added there.
+    private let paste = ClipboardPanel.barButton(pasteKey)
     private let delete = ClipboardPanel.barButton(deleteKey)
     private var cards: [KeyboardClipboard.Card] = []
 
@@ -43,7 +46,18 @@ final class ClipboardPanel: UIView {
         delete.addAction(UIAction { [weak self] _ in self?.host?.keyDown(Self.deleteKey) }, for: .touchDown)
         delete.addAction(UIAction { [weak self] _ in self?.host?.keyCancelled(Self.deleteKey) },
                          for: [.touchUpInside, .touchUpOutside, .touchCancel])
-        [scroll, message, status, close, delete].forEach(addSubview)
+        paste.accessibilityLabel = "붙여넣기"
+        paste.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            self.host?.keyDown(Self.cardKey)
+            // Text only: a keyboard can type, not paste a picture.
+            if let text = UIPasteboard.general.string, !text.isEmpty {
+                self.onInsert?(text)
+            } else {
+                self.status.text = "붙여넣을 텍스트가 없습니다"
+            }
+        }, for: .touchUpInside)
+        [scroll, message, status, close, paste, delete].forEach(addSubview)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -144,6 +158,7 @@ final class ClipboardPanel: UIView {
         let y = bounds.height - barH - pad
         close.frame = CGRect(x: left, y: y, width: keyW, height: barH)
         delete.frame = CGRect(x: right - keyW, y: y, width: keyW, height: barH)
-        status.frame = CGRect(x: close.frame.maxX + pad, y: y, width: delete.frame.minX - close.frame.maxX - 2 * pad, height: barH)
+        paste.frame = CGRect(x: close.frame.maxX + pad, y: y, width: keyW, height: barH)
+        status.frame = CGRect(x: paste.frame.maxX + pad, y: y, width: delete.frame.minX - paste.frame.maxX - 2 * pad, height: barH)
     }
 }
