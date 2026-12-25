@@ -8,6 +8,15 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.16] — 2026-12-25
+
+### Fixed
+- The keyboard's clipboard screen now follows Island Tray's clipboard while
+  it is open, within a second, instead of showing what was there when it
+  was opened.
+- Leaving Island Tray right after adding or removing something no longer
+  leaves the keyboard's copy unwritten until the app is opened again.
+
 ## [1.13.15] — 2026-12-25
 
 ### Fixed
