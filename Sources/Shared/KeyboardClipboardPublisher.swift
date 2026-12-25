@@ -82,6 +82,11 @@ extension KeyboardClipboard {
             UIPasteboard(name: pasteboardName, create: true)?.items = noting(deleted: gone, in: entries)
             TraySettings.store.set(sizes.filter { kept.contains($0.key) }, forKey: recordKey)
         }
+        // Leaving the app right after a change must not freeze the write half done until the app is
+        // next opened: hold the process awake until the queue has caught up.
+        ProcessInfo.processInfo.performExpiringActivity(withReason: "keyboard clipboard") { expired in
+            if !expired { queue.sync {} }
+        }
     }
 
     /// Hands the keyboard its settings: they travel with the card list, so the list is written again.

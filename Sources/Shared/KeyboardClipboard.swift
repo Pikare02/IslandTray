@@ -77,6 +77,9 @@ enum KeyboardClipboard {
     /// nil when the app has not published anything (the Labs switch is off,
     /// or Full Access is). Originals are left unread: an extension has little
     /// memory and a board can hold several photos.
+    /// Goes up with every write to the card list, from either side.
+    static var changeCount: Int { UIPasteboard(name: pasteboardName, create: false)?.changeCount ?? -1 }
+
     static func cards() -> [Card]? {
         guard let board = UIPasteboard(name: pasteboardName, create: false) else { return nil }
         // Asked item by item: a whole-set query leaves out items lacking the type, which loses the alignment.

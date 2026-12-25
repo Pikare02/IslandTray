@@ -103,7 +103,28 @@ final class ClipboardPanel: UIView {
     }
 
     /// Read the board again; called each time the panel opens.
+    /// While the screen is up it follows the app's list: a shortcut, or the app in Split View, can
+    /// change it under an open keyboard, and a pasteboard tells another process nothing.
+    // ponytail: asks for the change count once a second while shown; no cross-process notification exists.
+    private var watch: Timer?
+    private var seen = 0
+    private var fullAccess = false
+    override var isHidden: Bool {
+        didSet {
+            watch?.invalidate()
+            watch = isHidden ? nil : Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+                guard let self, self.erasing == nil, KeyboardClipboard.changeCount != self.seen else { return }
+                let at = self.scroll.contentOffset
+                self.reload(fullAccess: self.fullAccess)
+                self.layoutIfNeeded()
+                self.scroll.contentOffset.x = min(at.x, max(0, self.scroll.contentSize.width - self.scroll.bounds.width))
+            }
+        }
+    }
+
     func reload(fullAccess: Bool) {
+        self.fullAccess = fullAccess
+        seen = KeyboardClipboard.changeCount
         let found = fullAccess ? KeyboardClipboard.cards() : nil
         cards = found ?? []
         status.text = "Island Tray 클립보드"
