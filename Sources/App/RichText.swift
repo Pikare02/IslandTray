@@ -29,6 +29,8 @@ enum RichText {
     static func plainText(_ data: Data, type: UTType) -> String? {
         let documentType: NSAttributedString.DocumentType =
             type.conforms(to: .html) ? .html : type.conforms(to: .flatRTFD) ? .rtfd : .rtf
+        // Only the words are read here, so HTML goes in with nothing left that could fetch from a server.
+        let data = documentType == .html ? KeyboardClipboard.inert(html: data) : data
         let text = try? NSAttributedString(
             // UTF-8 said out loud: HTML that names no charset is otherwise read as Latin-1.
             data: data, options: [.documentType: documentType, .characterEncoding: String.Encoding.utf8.rawValue],

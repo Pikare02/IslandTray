@@ -205,12 +205,25 @@ extension KeyboardClipboard {
             type.conforms(to: .html) ? .html : type.conforms(to: .flatRTFD) ? .rtfd
             : type.conforms(to: .rtf) || data.starts(with: Data("{\\rtf".utf8)) ? .rtf : nil
         guard let rich else { return String(data: data, encoding: .utf8) }
+        let data = rich == .html ? inert(html: data) : data
         // UTF-8 said out loud: HTML that names no charset is otherwise read as Latin-1, and Korean comes out garbled.
         let read = { try? NSAttributedString(data: data, options: [
             .documentType: rich, .characterEncoding: String.Encoding.utf8.rawValue,
         ], documentAttributes: nil).string }
         // The HTML reader is WebKit, which runs on the main thread only.
         return Thread.isMainThread ? read() : DispatchQueue.main.sync(execute: read)
+    }
+
+    /// Copied HTML with nothing left that could fetch: the reader is WebKit, and a page's markup
+    /// can name pictures and stylesheets on a server, which would be asked for when it is read.
+    /// Only the words are wanted, so scripts and styles go whole and every tag loses its attributes.
+    static func inert(html: Data) -> Data {
+        guard var text = String(data: html, encoding: .utf8) else { return Data() }
+        for pattern in [#"(?is)<(script|style)\b.*?</\1\s*>"#, #"(?is)<!--.*?-->"#] {
+            text = text.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
+        }
+        text = text.replacingOccurrences(of: #"(?s)<(/?[A-Za-z][A-Za-z0-9]*)[^>]*>"#, with: "<$1>", options: .regularExpression)
+        return Data(text.utf8)
     }
 
     /// A photo's PNG is several times its file; the largest size that fits `bytes` is the one returned.
