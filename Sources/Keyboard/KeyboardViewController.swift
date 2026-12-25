@@ -158,13 +158,15 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         super.viewDidLoad()
         view.addSubview(bar)
         grid.isHidden = true
+        // As on the bar: the first row sits in the band iOS 26 blurs.
+        if #available(iOS 26.0, *) { grid.topEdgeEffect.isHidden = true }
         grid.onPick = { [weak self] in self?.bar.onPick?($0) }
         view.addSubview(grid)
         expandButton.tintColor = .label
         expandButton.isHidden = true
         expandButton.addAction(UIAction { [weak self] _ in
             guard let self else { return }
-            self.setExpanded(!self.expanded)
+            self.setExpanded(!self.expanded, animated: true)
         }, for: .touchUpInside)
         view.addSubview(expandButton)
         clipboard.isHidden = true
@@ -350,17 +352,37 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         view.setNeedsLayout()
     }
 
-    /// The chevron swaps the keys for a grid of every candidate.
-    private func setExpanded(_ on: Bool) {
+    /// The chevron swaps the keys for a grid of every candidate. From the chevron itself the grid
+    /// rolls down over the keys and back up, as the stock Japanese keyboard's does.
+    private func setExpanded(_ on: Bool, animated: Bool = false) {
         expanded = on
         // The clipboard panel takes the whole keyboard while it is up.
         let covered = !clipboard.isHidden
-        grid.isHidden = !on || covered
-        bar.isHidden = on || covered
-        keyViews.forEach { $0.isHidden = on || covered }
         if covered { expandButton.isHidden = true }
-        expandButton.setImage(UIImage(systemName: on ? "chevron.up" : "chevron.down",
+        expandButton.setImage(UIImage(systemName: "chevron.down",
                                       withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)), for: .normal)
+        let move = {
+            self.grid.frame.size.height = on ? self.view.bounds.height : self.bar.frame.height
+            self.keyViews.forEach { $0.alpha = on ? 0 : 1 }
+            // Just short of a half turn, so it turns back the way it came.
+            self.expandButton.transform = on ? CGAffineTransform(rotationAngle: .pi * 0.999) : .identity
+        }
+        // Reads the state as it is by then: a second tap mid-roll must not be undone by the first one's end.
+        let settle = {
+            let covered = !self.clipboard.isHidden
+            self.grid.isHidden = !self.expanded || covered
+            self.bar.isHidden = self.expanded || covered
+            self.keyViews.forEach { $0.isHidden = self.expanded || covered; $0.alpha = 1 }
+            self.grid.frame = self.view.bounds
+        }
+        guard animated, !covered else { move(); return settle() }
+        // Both on screen for the roll: the grid's first row stands in for the bar it grows out of.
+        if grid.isHidden { grid.frame.size.height = bar.frame.height }
+        grid.isHidden = false
+        bar.isHidden = true
+        keyViews.forEach { if $0.isHidden { $0.alpha = 0; $0.isHidden = false } }
+        UIView.animate(withDuration: 0.3, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0,
+                       options: [.beginFromCurrentState, .allowUserInteraction], animations: move) { _ in settle() }
     }
 
     private func finishWord() {
