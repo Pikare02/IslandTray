@@ -14,8 +14,8 @@ configs:
 settings:
   base:
     # The one place the version is set; every Info.plist reads these.
-    MARKETING_VERSION: "1.13.16"
-    CURRENT_PROJECT_VERSION: "49"
+    MARKETING_VERSION: "1.13.17"
+    CURRENT_PROJECT_VERSION: "50"
     SWIFT_VERSION: "6.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"

@@ -8,6 +8,16 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.17] — 2026-12-25
+
+### Fixed
+- Text copied from Safari, Notes or Mail and saved by a shortcut is stored
+  as HTML, and the keyboard was never handed HTML items: they did not show
+  up on the keyboard at all, even after the sync button. They now go over as
+  their plain words.
+- Korean in such HTML could be read with the wrong character set and come
+  out garbled when copied or dragged out of Island Tray.
+
 ## [1.13.16] — 2026-12-25
 
 ### Fixed
