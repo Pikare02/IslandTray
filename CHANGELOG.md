@@ -8,6 +8,13 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.9] — 2026-12-25
+
+### Fixed
+- Closing the keyboard's candidate list no longer shows its second row over
+  the keys for a moment: the rows fade out before the keys come back, and
+  the keys leave before the rows appear when it opens.
+
 ## [1.13.8] — 2026-12-25
 
 ### Added
