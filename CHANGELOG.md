@@ -8,6 +8,13 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.20] — 2026-12-25
+
+### Fixed
+- Something added to the clipboard, by a shortcut above all, did not show
+  on the keyboard until its sync button was pressed. The keyboard's list is
+  now made anew on every change instead of being written over.
+
 ## [1.13.19] — 2026-12-25
 
 ### Security
