@@ -8,6 +8,17 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.18] — 2026-12-25
+
+### Changed
+- The keyboard's sync button now does what turning the keyboard switch off
+  and on does: the keyboard's whole copy of the clipboard is thrown away and
+  written anew, which brings back a list that had stopped updating.
+
+### Added
+- The keyboard settings show when the keyboard's copy was last written, how
+  many cards of how many clipboard items went over, and how many read back.
+
 ## [1.13.17] — 2026-12-25
 
 ### Fixed
