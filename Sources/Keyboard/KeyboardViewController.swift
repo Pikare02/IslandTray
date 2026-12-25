@@ -147,7 +147,10 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     /// The app's keyboard settings: read when the keyboard comes up, when its app comes back to the
     /// front, and at each pick -- a keyboard left on screen while they changed is not shown again.
     private var settings = KeyboardClipboard.Settings()
-    private var players: [SystemSoundID: AVAudioPlayer] = [:]
+    private struct Voice { let node: AVAudioPlayerNode, plain: AVAudioPCMBuffer, loud: AVAudioPCMBuffer }
+    private let engine = AVAudioEngine()
+    private var voices: [SystemSoundID: Voice] = [:]
+    private let heavy = UIImpactFeedbackGenerator(style: .heavy)
 
     private var proxy: UITextDocumentProxy { textDocumentProxy }
 
@@ -466,29 +469,49 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         }
         play(sound)
         guard settings.haptic > 0 else { return }
-        haptic.impactOccurred(intensity: [0, 0.25, 0.45, 0.7, 1][settings.haptic])
+        // The top step is the heaviest tap there is; the ones below are the crisp one, softer.
+        if settings.haptic == 4 {
+            heavy.impactOccurred(intensity: 1)
+        } else {
+            haptic.impactOccurred(intensity: [0, 0.3, 0.5, 0.7][settings.haptic])
+        }
         haptic.prepare()
     }
 
-    /// At full volume this is the stock sound itself. A system sound has no volume, so a quieter one is the
-    /// same file through a player; where that file cannot be opened the stock sound plays as it is.
+    /// Step 3 is the stock sound itself, which has no volume. Every other step is the same file played
+    /// here: quieter below, amplified above. Where that cannot be set up the stock sound plays as it is.
     private func play(_ sound: SystemSoundID) {
         guard settings.sound > 0 else { return }
-        guard settings.sound < 4, let player = player(for: sound) else { return AudioServicesPlaySystemSound(sound) }
-        player.volume = [0, 0.12, 0.3, 0.6][settings.sound]
-        player.currentTime = 0
-        player.play()
+        guard settings.sound != 3, let voice = voice(for: sound) else { return AudioServicesPlaySystemSound(sound) }
+        voice.node.volume = [0, 0.15, 0.4, 1, 1][settings.sound]
+        voice.node.scheduleBuffer(settings.sound == 4 ? voice.loud : voice.plain, at: nil, options: .interrupts)
+        voice.node.play()
     }
 
-    private func player(for sound: SystemSoundID) -> AVAudioPlayer? {
-        if let player = players[sound] { return player }
+    private func voice(for sound: SystemSoundID) -> Voice? {
+        if let voice = voices[sound] { return voice }
         let name = [1123: "key_press_click", 1155: "key_press_delete"][sound] ?? "key_press_modifier"
+        guard let file = try? AVAudioFile(forReading: URL(fileURLWithPath: "/System/Library/Audio/UISounds/\(name).caf")),
+              let plain = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+              let loud = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+              (try? file.read(into: plain)) != nil, let from = plain.floatChannelData, let to = loud.floatChannelData
+        else { return nil }
+        // Louder than the file: every sample scaled up, held inside what a speaker takes.
+        loud.frameLength = plain.frameLength
+        for channel in 0..<Int(plain.format.channelCount) {
+            for frame in 0..<Int(plain.frameLength) {
+                to[channel][frame] = max(-1, min(1, from[channel][frame] * 2.5))
+            }
+        }
         // Ambient: over whatever is playing, and silent with the ring switch, as a key click is.
         try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
-        guard let player = try? AVAudioPlayer(contentsOf: URL(fileURLWithPath: "/System/Library/Audio/UISounds/\(name).caf")) else { return nil }
-        player.prepareToPlay()
-        players[sound] = player
-        return player
+        let node = AVAudioPlayerNode()
+        engine.attach(node)
+        engine.connect(node, to: engine.mainMixerNode, format: plain.format)
+        if !engine.isRunning, (try? engine.start()) == nil { return nil }
+        let voice = Voice(node: node, plain: plain, loud: loud)
+        voices[sound] = voice
+        return voice
     }
 
     /// Shift applies to one character.

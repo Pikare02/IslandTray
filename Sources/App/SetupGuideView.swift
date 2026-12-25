@@ -587,7 +587,7 @@ struct KeyboardSettingsSection: View {
     @AppStorage("flickKeyboardEnabled", store: TraySettings.store) private var flickKeyboardEnabled = false
     @AppStorage("keyboardSpacesAfterPick", store: TraySettings.store) private var keyboardSpacesAfterPick = true
     @AppStorage("keyboardHapticLevel", store: TraySettings.store) private var hapticLevel = 3
-    @AppStorage("keyboardSoundLevel", store: TraySettings.store) private var soundLevel = 4
+    @AppStorage("keyboardSoundLevel", store: TraySettings.store) private var soundLevel = 3
 
     var body: some View {
         Section {
@@ -622,7 +622,7 @@ struct KeyboardSettingsSection: View {
             } minimumValueLabel: {
                 Text(L.s("common.off")).font(.caption)
             } maximumValueLabel: {
-                Image(systemName: "plus").font(.caption)
+                Text("＋").font(.caption)
             }
             .onChange(of: value.wrappedValue) { _, _ in KeyboardClipboard.publishSettings() }
         }

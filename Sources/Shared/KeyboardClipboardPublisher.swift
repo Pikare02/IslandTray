@@ -72,7 +72,8 @@ extension KeyboardClipboard {
             settings.spacesAfterPick = TraySettings().keyboardSpacesAfterPick
             settings.haptic = TraySettings().keyboardHapticLevel
             settings.sound = TraySettings().keyboardSoundLevel
-            UIPasteboard(name: pasteboardName, create: true)?.items = entries + [[settingsType: settings.bytes]]
+            entries.append([settingsType: settings.bytes])
+            UIPasteboard(name: pasteboardName, create: true)?.items = entries
             TraySettings.store.set(sizes.filter { kept.contains($0.key) }, forKey: recordKey)
         }
     }

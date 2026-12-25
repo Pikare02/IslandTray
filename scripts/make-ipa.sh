@@ -42,7 +42,7 @@ xcodebuild build \
   CODE_SIGNING_ALLOWED=NO \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGN_IDENTITY="" \
-  | tail -5
+  | awk '/error:/ || /\*\* BUILD/'
 
 APP="$BUILD_DIR/Build/Products/$CONFIG-iphoneos/IslandTray.app"
 [ -d "$APP" ] || { echo "app bundle not found at $APP" >&2; exit 1; }

@@ -30,8 +30,8 @@ enum KeyboardClipboard {
     struct Settings {
         /// Whether picking a completion adds a space.
         var spacesAfterPick = true
-        /// 0 (off) to 4.
-        var haptic = 3, sound = 4
+        /// 0 (off) to 4; 3 is the keyboard as it was before there was a setting, 4 is beyond it.
+        var haptic = 3, sound = 3
 
         init(_ bytes: Data? = nil) {
             guard let bytes = bytes.map(Array.init), bytes.count >= 3 else { return }

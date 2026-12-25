@@ -212,9 +212,9 @@ struct TraySettings {
         nonmutating set { defaults.set(newValue, forKey: "keyboardHapticLevel") }
     }
 
-    /// How loud the keyboard's key sound is, 0 (off) to 4. Default 4, the stock sound as it is.
+    /// How loud the keyboard's key sound is, 0 (off) to 4. Default 3, the stock sound as it is; 4 is louder than that.
     var keyboardSoundLevel: Int {
-        get { defaults.object(forKey: "keyboardSoundLevel") as? Int ?? 4 }
+        get { defaults.object(forKey: "keyboardSoundLevel") as? Int ?? 3 }
         nonmutating set { defaults.set(newValue, forKey: "keyboardSoundLevel") }
     }
 

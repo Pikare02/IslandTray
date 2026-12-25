@@ -12,8 +12,8 @@ files attached on GitHub.
 
 ### Added
 - **Haptic strength and key sound volume.** Two sliders in the keyboard's
-  settings, off and four steps each. The top sound step is the stock key
-  sound as before; the quieter ones play the same sound through a player.
+  settings, off and four steps each. Step 3, the default, is the keyboard as
+  it was; step 4 is beyond it: the heaviest tap, and the key sound amplified.
 - **Paste in the keyboard's clipboard screen.** A button beside the keyboard
   button types the text the phone itself has copied, without adding it to
   Island Tray first.
