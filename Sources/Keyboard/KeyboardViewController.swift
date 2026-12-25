@@ -67,6 +67,11 @@ private final class CandidateGrid: UIScrollView {
         setNeedsLayout()
     }
 
+    /// Every row under the first: they are what lies over the keys while the grid rolls.
+    func setRest(alpha: CGFloat) {
+        for view in subviews where view.frame.minY >= 46 { view.alpha = alpha }
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width != laidOutWidth else { return }
@@ -374,7 +379,6 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
                                       withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)), for: .normal)
         let move = {
             self.grid.frame.size.height = on ? self.view.bounds.height : self.bar.frame.height
-            self.keyViews.forEach { $0.alpha = on ? 0 : 1 }
             // Just short of a half turn, so it turns back the way it came.
             self.expandButton.transform = on ? CGAffineTransform(rotationAngle: .pi * 0.999) : .identity
         }
@@ -385,15 +389,29 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
             self.bar.isHidden = self.expanded || covered
             self.keyViews.forEach { $0.isHidden = self.expanded || covered; $0.alpha = 1 }
             self.grid.frame = self.view.bounds
+            self.grid.setRest(alpha: 1)
         }
         guard animated, !covered else { move(); return settle() }
         // Both on screen for the roll: the grid's first row stands in for the bar it grows out of.
-        if grid.isHidden { grid.frame.size.height = bar.frame.height }
+        if grid.isHidden {
+            grid.frame.size.height = bar.frame.height
+            grid.layoutIfNeeded()
+            grid.setRest(alpha: 0)
+        }
         grid.isHidden = false
         bar.isHidden = true
         keyViews.forEach { if $0.isHidden { $0.alpha = 0; $0.isHidden = false } }
         UIView.animate(withDuration: 0.3, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0,
                        options: [.beginFromCurrentState, .allowUserInteraction], animations: move) { _ in settle() }
+        // The keys and the lower rows share the same space, so one is gone before the other shows:
+        // opening, the keys leave first; closing, the rows do.
+        let options: UIView.AnimationOptions = [.beginFromCurrentState, .allowUserInteraction]
+        UIView.animate(withDuration: 0.12, delay: on ? 0 : 0.14, options: options) {
+            self.keyViews.forEach { $0.alpha = on ? 0 : 1 }
+        }
+        UIView.animate(withDuration: 0.12, delay: on ? 0.1 : 0, options: options) {
+            self.grid.setRest(alpha: on ? 1 : 0)
+        }
     }
 
     private func finishWord() {
