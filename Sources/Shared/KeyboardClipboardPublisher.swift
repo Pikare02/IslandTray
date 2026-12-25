@@ -80,6 +80,9 @@ extension KeyboardClipboard {
             settings.forgetWords = TraySettings.store.integer(forKey: "keyboardForgetWords")
             settings.forgetHanja = TraySettings.store.integer(forKey: "keyboardForgetHanja")
             entries.append([settingsType: settings.bytes])
+            // Thrown away and made anew, never written over: on a device a list written over an
+            // existing one reads back here as written, yet the keyboard goes on seeing the old one.
+            UIPasteboard.remove(withName: pasteboardName)
             UIPasteboard(name: pasteboardName, create: true)?.items = noting(deleted: gone, in: entries)
             // What was handed over last and what reads back, for the settings screen: the keyboard
             // cannot say why a card is missing, and a write refused in the background fails silently.
