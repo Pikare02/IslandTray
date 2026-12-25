@@ -222,10 +222,23 @@ extension KeyboardClipboard {
     /// Only the words are wanted, so scripts and styles go whole and every tag loses its attributes.
     static func inert(html: Data) -> Data {
         guard var text = String(data: html, encoding: .utf8) else { return Data() }
-        for pattern in [#"(?is)<(script|style)\b.*?</\1\s*>"#, #"(?is)<!--.*?-->"#] {
-            text = text.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
-        }
-        text = text.replacingOccurrences(of: #"(?s)<(/?[A-Za-z][A-Za-z0-9]*)[^>]*>"#, with: "<$1>", options: .regularExpression)
+        text = text.replacingOccurrences(of: "[\u{1}\u{2}]", with: "", options: .regularExpression)
+        // Comments, scripts and styles go whole; one left open runs to the end. Again until nothing
+        // changes, so that removing one cannot join the halves of another.
+        var before: String
+        repeat {
+            before = text
+            for pattern in [#"(?s)<!--.*?(?:-->|\z)"#, #"(?is)<(script|style)\b.*?(?:</\1\b[^>]*>|\z)"#] {
+                text = text.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
+            }
+        } while text != before
+        // Only tags that shape the text survive, bare; every other tag goes, and a stray "<" becomes text.
+        let kept = "p|br|div|li|ul|ol|tr|td|th|table|h[1-6]|blockquote|pre|span|b|i|em|strong"
+        text = text.replacingOccurrences(of: "(?i)<(/?(?:\(kept)))(?![A-Za-z0-9])[^<>]*>", with: "\u{1}$1\u{2}",
+                                         options: .regularExpression)
+        text = text.replacingOccurrences(of: "<[^<>]*>", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: "\u{1}", with: "<").replacingOccurrences(of: "\u{2}", with: ">")
         return Data(text.utf8)
     }
 
