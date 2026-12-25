@@ -71,6 +71,7 @@ extension TrayStore {
     @MainActor
     static func finishIntent(_ result: DropReceiver.Result, board: TrayBoard) async throws {
         NotificationCenter.default.post(name: didChangeFromIntentNotification, object: nil)
+        await KeyboardClipboard.flush()
         let shown: Bool
         if result.added > 0 {
             shown = await TrayActivityController.shared.announce(.init(count: result.added, board: board))

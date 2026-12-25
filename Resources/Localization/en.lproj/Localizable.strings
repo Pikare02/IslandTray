@@ -264,7 +264,7 @@
 
 "keyboard.settings.title" = "Korean Flick Input";
 "keyboard.settings.enable" = "Korean Flick Keyboard";
-"keyboard.settings.png" = "Paste photos as PNG";
+"clipboard.settings.png" = "Keep photos as PNG";
 "keyboard.settings.autoSpace" = "Space after a picked word";
 "keyboard.settings.steps" = "In Settings > General > Keyboard > Keyboards > Add New Keyboard, add IslandTray's “휙 한글”, then turn on Allow Full Access for it. The clipboard button, key sounds and haptics need it. The keyboard never uses the network.";
 "keyboard.settings.openSettings" = "Open Settings";

@@ -25,19 +25,25 @@ extension KeyboardClipboard {
     /// what the app published. Erasing is `unpublish()`, the switch's own job.
     /// Publishing and erasing take turns here, so an older snapshot cannot
     /// land after a newer one, nor a publish after the switch's erase.
-    private static let queue = DispatchQueue(label: "com.pikare.islandtray.keyboard-clipboard", qos: .utility)
+    private static let queue = DispatchQueue(label: "com.pikare.islandtray.keyboard-clipboard", qos: .userInitiated)
 
     static func publish(_ items: [TrayItem]) {
         guard TraySettings().flickKeyboardEnabled else { return }
         let newest = items.filter { $0.boardOrTray == .clipboard }.sorted { $0.addedAt > $1.addedAt }
         queue.async {
             let before = publishedIDs()
+            // A card's picture is made once: decoding every photo again on each change is what made this slow.
+            var thumbs: [String: Data] = [:]
+            for old in UIPasteboard(name: pasteboardName, create: false)?.items ?? [] {
+                guard let meta = (old[metaType] as? Data).flatMap({ try? JSONDecoder().decode(Meta.self, from: $0) }) else { continue }
+                thumbs[meta.id] = old[thumbType] as? Data
+            }
             // What each original out there weighs, by card: a PNG is not the size of its file.
             var sizes = TraySettings.store.dictionary(forKey: recordKey) as? [String: Int] ?? [:]
             var entries: [[String: Any]] = [], kept = Set<String>(), budget = maxTotalBytes
             for item in newest where entries.count < maxCards {
-                guard let entry = entry(for: item) else { continue }
                 let id = item.id.uuidString
+                guard let entry = entry(for: item, thumb: thumbs[id]) else { continue }
                 if entry[thumbType] != nil {
                     // An original is written once and left alone after that:
                     // only the small list is rewritten on each board change.
@@ -73,6 +79,12 @@ extension KeyboardClipboard {
             .setData(Data([TraySettings().keyboardSpacesAfterPick ? 1 : 0]), forPasteboardType: spaceAfterPickType)
     }
 
+    /// Returns once everything asked for so far is with the keyboard. A
+    /// shortcut waits on this: its process is suspended the moment it ends.
+    static func flush() async {
+        await withCheckedContinuation { done in queue.async { done.resume() } }
+    }
+
     static func unpublish() {
         queue.async {
             for id in publishedIDs() { UIPasteboard.remove(withName: originalName(id)) }
@@ -93,24 +105,36 @@ extension KeyboardClipboard {
         return ids
     }
 
-    /// Nearly every photo goes over as it is; only an oversized one becomes a 2048px JPEG.
+    /// A photo goes over as the file it is; one too large goes over smaller, as a PNG if it is one.
     private static func original(of item: TrayItem) -> (String, Data)? {
-        let png = UTType.png.identifier
-        // A GIF stays a GIF: as a PNG it would stop moving.
-        if TraySettings().keyboardPastesPNG, item.uti != png, item.uti != UTType.gif.identifier {
-            if let data = self.png(of: item.fileURL, atMost: maxImageBytes) { return (png, data) }
-        }
         if item.size <= maxImageBytes, let data = try? Data(contentsOf: item.fileURL) { return (item.uti, data) }
-        return scaled(item.fileURL, pixels: scaledImagePixels)?.jpegData(compressionQuality: 0.85).map { (UTType.jpeg.identifier, $0) }
+        let source = CGImageSourceCreateWithURL(item.fileURL as CFURL, nil)
+        // 4096 px is how it was stored, and that is what did not fit.
+        if item.uti == UTType.png.identifier,
+           let data = png(of: source, atMost: maxImageBytes, sizes: [scaledImagePixels, 1280]) {
+            return (item.uti, data)
+        }
+        return scaled(source, pixels: scaledImagePixels)?.jpegData(compressionQuality: 0.85).map { (UTType.jpeg.identifier, $0) }
+    }
+
+    /// A photo on its way onto the clipboard board, as a PNG, while the
+    /// setting asks for one; nil leaves it as it came.
+    // ponytail: long side capped at 4096 px, and an animated WebP stops moving
+    // as a GIF would; keep the frames if anyone copies those.
+    static func pngForBoard(_ source: CGImageSource?) -> Data? {
+        guard TraySettings().clipboardSavesPNG, let source, let type = CGImageSourceGetType(source) as String?,
+              let uti = UTType(type), uti.conforms(to: .image), uti != .png, uti != .gif else { return nil }
+        return png(of: source, atMost: .max)
     }
 
     /// One pasteboard item for one tray item, or nil for what the keyboard cannot use.
-    static func entry(for item: TrayItem) -> [String: Any]? {
+    static func entry(for item: TrayItem, thumb: Data? = nil) -> [String: Any]? {
         guard let type = UTType(item.uti) else { return nil }
         var entry: [String: Any] = [:]
         if type.conforms(to: .image) {
             // The card's picture is all the keyboard loads up front, so it is made small on purpose.
-            guard let thumb = scaled(item.fileURL, pixels: 320)?.jpegData(compressionQuality: 0.6) else { return nil }
+            guard let thumb = thumb ?? scaled(CGImageSourceCreateWithURL(item.fileURL as CFURL, nil), pixels: 320)?
+                .jpegData(compressionQuality: 0.6) else { return nil }
             entry[thumbType] = thumb
         } else if type.conforms(to: .text) || type.conforms(to: .url) {
             guard item.size <= maxTextBytes, let data = try? Data(contentsOf: item.fileURL) else { return nil }
@@ -134,22 +158,21 @@ extension KeyboardClipboard {
     }
 
     /// A photo's PNG is several times its file; the largest size that fits `bytes` is the one returned.
-    static func png(of url: URL, atMost bytes: Int) -> Data? {
-        for pixels in [4096, scaledImagePixels, 1280] {
-            if let data = scaled(url, pixels: pixels)?.pngData(), data.count <= bytes { return data }
+    static func png(of source: CGImageSource?, atMost bytes: Int, sizes: [Int] = [4096, scaledImagePixels, 1280]) -> Data? {
+        for pixels in sizes {
+            if let data = scaled(source, pixels: pixels)?.pngData(), data.count <= bytes { return data }
         }
         return nil
     }
 
     /// Decodes straight to the smaller size, so a 48MP photo never sits in memory whole.
-    private static func scaled(_ url: URL, pixels: Int) -> UIImage? {
+    private static func scaled(_ source: CGImageSource?, pixels: Int) -> UIImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: pixels,
         ]
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        guard let source, let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         return UIImage(cgImage: image)
     }
 }

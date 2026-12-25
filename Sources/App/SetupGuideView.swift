@@ -29,6 +29,7 @@ struct SetupGuideView: View {
     @State private var checkFailed = false
     @AppStorage("language", store: TraySettings.store) private var language = ""
     @AppStorage("theme", store: TraySettings.store) private var theme = ""
+    @AppStorage("clipboardSavesPNG", store: TraySettings.store) private var clipboardSavesPNG = true
     @AppStorage(AccentColor.key, store: TraySettings.store) private var accent = ""
     /// The system picker works in `Color`, the setting is stored as hex; this
     /// holds the picker's side of that between the two.
@@ -161,6 +162,7 @@ struct SetupGuideView: View {
                     step(1, L.s("settings.shortcut.clip.1"))
                     step(2, L.s("settings.shortcut.clip.2"))
                     step(3, L.s("settings.shortcut.clip.3"))
+                    Toggle(L.s("clipboard.settings.png"), isOn: $clipboardSavesPNG)
                 } header: {
                     Text(L.s("settings.shortcut.clip.header"))
                 } footer: {
@@ -358,7 +360,6 @@ struct LabsSettingsView: View {
     // for these same App Group keys (`TraySettings.Keys` is private).
     @AppStorage("appDrawerEnabled", store: TraySettings.store) private var appDrawerEnabled = false
     @AppStorage("flickKeyboardEnabled", store: TraySettings.store) private var flickKeyboardEnabled = false
-    @AppStorage("keyboardPastesPNG", store: TraySettings.store) private var keyboardPastesPNG = true
     @AppStorage("keyboardSpacesAfterPick", store: TraySettings.store) private var keyboardSpacesAfterPick = true
     @AppStorage("showAppNames", store: TraySettings.store) private var showAppNames = true
     @AppStorage("lockScreenShowsDrawer", store: TraySettings.store) private var lockScreenShowsDrawer = false
@@ -454,12 +455,6 @@ struct LabsSettingsView: View {
                         if on { KeyboardClipboard.publish((try? TrayStore.shared.load()) ?? []) } else { KeyboardClipboard.unpublish() }
                     }
                 if flickKeyboardEnabled {
-                    Toggle(L.s("keyboard.settings.png"), isOn: $keyboardPastesPNG)
-                        .onChange(of: keyboardPastesPNG) { _, _ in
-                            // The originals already handed over are in the other format: start over.
-                            KeyboardClipboard.unpublish()
-                            KeyboardClipboard.publish((try? TrayStore.shared.load()) ?? [])
-                        }
                     Toggle(L.s("keyboard.settings.autoSpace"), isOn: $keyboardSpacesAfterPick)
                         .onChange(of: keyboardSpacesAfterPick) { _, _ in KeyboardClipboard.publishSettings() }
                     Text(L.s("keyboard.settings.steps")).font(.callout)

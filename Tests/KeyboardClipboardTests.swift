@@ -15,13 +15,21 @@ final class KeyboardClipboardTests: XCTestCase {
             }
         try XCTUnwrap(photo.jpegData(compressionQuality: 0.9)).write(to: url)
 
-        let full = try XCTUnwrap(KeyboardClipboard.png(of: url, atMost: .max))
+        let source = CGImageSourceCreateWithURL(url as CFURL, nil)
+        let full = try XCTUnwrap(KeyboardClipboard.png(of: source, atMost: .max))
         XCTAssertEqual(Array(full.prefix(4)), [0x89, 0x50, 0x4E, 0x47])
         XCTAssertEqual(UIImage(data: full)?.size.width, 3000)
 
         // Under a cap the full-size PNG cannot meet, a smaller one goes over instead.
-        let small = try XCTUnwrap(KeyboardClipboard.png(of: url, atMost: full.count - 1))
+        let small = try XCTUnwrap(KeyboardClipboard.png(of: source, atMost: full.count - 1))
         XCTAssertLessThan(try XCTUnwrap(UIImage(data: small)).size.width, 3000)
-        XCTAssertNil(KeyboardClipboard.png(of: url, atMost: 10))
+        XCTAssertNil(KeyboardClipboard.png(of: source, atMost: 10))
+
+        // On the clipboard board it is stored as that PNG; in the tray it stays the file it was.
+        let store = TrayStore(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        let onBoard = try store.add(copyingFrom: url, suggestedName: "a.jpg", uti: "public.jpeg", board: .clipboard)
+        XCTAssertEqual([onBoard.name, onBoard.uti], ["a.png", "public.png"])
+        XCTAssertEqual(Array(try Data(contentsOf: store.payloadURL(for: onBoard)).prefix(4)), [0x89, 0x50, 0x4E, 0x47])
+        XCTAssertEqual(try store.add(copyingFrom: url, suggestedName: "a.jpg", uti: "public.jpeg").uti, "public.jpeg")
     }
 }

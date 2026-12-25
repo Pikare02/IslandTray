@@ -264,7 +264,7 @@
 
 "keyboard.settings.title" = "한국어 플릭 입력";
 "keyboard.settings.enable" = "한국어 플릭 키보드";
-"keyboard.settings.png" = "사진을 PNG로 붙여넣기";
+"clipboard.settings.png" = "사진을 PNG로 저장·복사";
 "keyboard.settings.autoSpace" = "후보를 고른 뒤 자동 띄어쓰기";
 "keyboard.settings.steps" = "설정 > 일반 > 키보드 > 키보드 > 새로운 키보드 추가에서 IslandTray의 「휙 한글」을 추가한 뒤, 그 키보드의 「전체 접근 허용」을 켜세요. 클립보드 버튼과 키 소리·햅틱에 필요합니다. 키보드는 네트워크를 쓰지 않습니다.";
 "keyboard.settings.openSettings" = "설정 열기";

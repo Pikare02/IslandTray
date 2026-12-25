@@ -48,7 +48,7 @@ struct TraySettings {
         static let cloudSyncEnabled = "cloudSyncEnabled"
         static let appDrawerEnabled = "appDrawerEnabled"
         static let flickKeyboardEnabled = "flickKeyboardEnabled"
-        static let keyboardPastesPNG = "keyboardPastesPNG"
+        static let clipboardSavesPNG = "clipboardSavesPNG"
         static let keyboardSpacesAfterPick = "keyboardSpacesAfterPick"
         static let showAppNames = "showAppNames"
         static let lockScreenShowsDrawer = "lockScreenShowsDrawer"
@@ -191,11 +191,13 @@ struct TraySettings {
         nonmutating set { defaults.set(newValue, forKey: Keys.flickKeyboardEnabled) }
     }
 
-    /// Whether the keyboard is handed photos as PNG, which every text field
-    /// that takes a picture accepts; HEIC and WebP are refused by many. Default `true`.
-    var keyboardPastesPNG: Bool {
-        get { defaults.object(forKey: Keys.keyboardPastesPNG) as? Bool ?? true }
-        nonmutating set { defaults.set(newValue, forKey: Keys.keyboardPastesPNG) }
+    /// Whether a photo put on the clipboard board is kept as a PNG, which
+    /// every field that takes a picture accepts; HEIC and WebP are refused by
+    /// many. It is converted once, on the way in, so every way out (copy,
+    /// drag, the keyboard) hands over the same PNG. Default `true`.
+    var clipboardSavesPNG: Bool {
+        get { defaults.object(forKey: Keys.clipboardSavesPNG) as? Bool ?? true }
+        nonmutating set { defaults.set(newValue, forKey: Keys.clipboardSavesPNG) }
     }
 
     /// Whether picking a completion in the keyboard adds a space after it. Default `true`.

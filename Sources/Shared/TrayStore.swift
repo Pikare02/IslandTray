@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import UniformTypeIdentifiers
 
 /// Reads and writes the tray contents.
@@ -80,6 +81,12 @@ final class TrayStore: Sendable {
         data: Data, suggestedName: String?, uti: String?, board: TrayBoard = .tray
     ) throws -> TrayItem {
         try prepare()
+        var data = data, suggestedName = suggestedName, uti = uti
+        if board == .clipboard, let png = KeyboardClipboard.pngForBoard(CGImageSourceCreateWithData(data as CFData, nil)) {
+            data = png
+            uti = UTType.png.identifier
+            suggestedName = suggestedName.map { ($0 as NSString).deletingPathExtension + ".png" }
+        }
         var item = makeItem(suggestedName: suggestedName, uti: uti, size: data.count)
         item.board = board
         let destination = item.fileURL(in: itemsDirectory)
@@ -101,6 +108,11 @@ final class TrayStore: Sendable {
     ) throws -> TrayItem {
         try prepare()
         let name = suggestedName ?? source.lastPathComponent
+        // A photo for the clipboard board goes in as a PNG (see `add(data:)`), which nothing can be deleted behind.
+        if board == .clipboard, let png = KeyboardClipboard.pngForBoard(CGImageSourceCreateWithURL(source as CFURL, nil)) {
+            return try add(data: png, suggestedName: (name as NSString).deletingPathExtension + ".png",
+                           uti: UTType.png.identifier, board: board)
+        }
         // A folder handed over with no type, or a vague one (Shortcuts can
         // say nothing), is still a folder. A package keeps its own type.
         var uti = uti
