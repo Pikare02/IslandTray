@@ -154,17 +154,33 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     private var settings = KeyboardClipboard.Settings() {
         didSet {
             // The app cannot reach the keyboard's files, so it asks by counting up.
+            // Each app has a keyboard process of its own, and each holds the history in memory. The
+            // first to see the count erases the files; the others must drop their copy too, or the
+            // next save would write the erased words back.
             let seen = UserDefaults.standard
-            if settings.forgetWords != seen.integer(forKey: "forgottenWords") {
-                seen.set(settings.forgetWords, forKey: "forgottenWords")
-                nextWord.forget()
+            if settings.forgetWords != appliedWords {
+                appliedWords = settings.forgetWords
+                if seen.integer(forKey: "forgottenWords") != appliedWords {
+                    seen.set(appliedWords, forKey: "forgottenWords")
+                    nextWord.forget()
+                } else {
+                    nextWord = NextWord()
+                }
             }
-            if settings.forgetHanja != seen.integer(forKey: "forgottenHanja") {
-                seen.set(settings.forgetHanja, forKey: "forgottenHanja")
-                Hanja.forget()
+            if settings.forgetHanja != appliedHanja {
+                appliedHanja = settings.forgetHanja
+                if seen.integer(forKey: "forgottenHanja") != appliedHanja {
+                    seen.set(appliedHanja, forKey: "forgottenHanja")
+                    Hanja.forget()
+                } else {
+                    Hanja.reload()
+                }
             }
         }
     }
+    /// The erase this process's own copy of each history is level with.
+    private var appliedWords = UserDefaults.standard.integer(forKey: "forgottenWords")
+    private var appliedHanja = UserDefaults.standard.integer(forKey: "forgottenHanja")
     private struct Voice { let node: AVAudioPlayerNode, plain: AVAudioPCMBuffer, loud: AVAudioPCMBuffer }
     private let engine = AVAudioEngine()
     private var voices: [SystemSoundID: Voice] = [:]

@@ -48,8 +48,14 @@ enum Hanja {
     }()
 
     /// How often the user picked each conversion: hangul -> conversion -> count.
-    private static var picks: [String: [String: Int]] =
+    private static var picks = savedPicks()
+
+    private static func savedPicks() -> [String: [String: Int]] {
         (try? Data(contentsOf: picksFile)).flatMap { try? JSONDecoder().decode([String: [String: Int]].self, from: $0) } ?? [:]
+    }
+
+    /// Drops this process's copy for what is on disk now.
+    static func reload() { picks = savedPicks() }
 
     static func forget() {
         picks = [:]
