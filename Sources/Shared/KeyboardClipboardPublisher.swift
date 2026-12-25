@@ -37,17 +37,18 @@ extension KeyboardClipboard {
             let newest = board.filter { !gone.contains($0.id.uuidString) }
             let before = publishedIDs()
             // A card's picture is made once: decoding every photo again on each change is what made this slow.
-            var thumbs: [String: Data] = [:]
+            var thumbs: [String: Data] = [:], texts: [String: Data] = [:]
             for old in UIPasteboard(name: pasteboardName, create: false)?.items ?? [] {
                 guard let meta = (old[metaType] as? Data).flatMap({ try? JSONDecoder().decode(Meta.self, from: $0) }) else { continue }
                 thumbs[meta.id] = old[thumbType] as? Data
+                texts[meta.id] = old[textType] as? Data
             }
             // What each original out there weighs, by card: a PNG is not the size of its file.
             var sizes = TraySettings.store.dictionary(forKey: recordKey) as? [String: Int] ?? [:]
             var entries: [[String: Any]] = [], kept = Set<String>(), budget = maxTotalBytes
             for item in newest where entries.count < maxCards {
                 let id = item.id.uuidString
-                guard let entry = entry(for: item, thumb: thumbs[id]) else { continue }
+                guard let entry = entry(for: item, thumb: thumbs[id], text: texts[id]) else { continue }
                 if entry[thumbType] != nil {
                     // An original is written once and left alone after that:
                     // only the small list is rewritten on each board change.
@@ -153,7 +154,7 @@ extension KeyboardClipboard {
     }
 
     /// One pasteboard item for one tray item, or nil for what the keyboard cannot use.
-    static func entry(for item: TrayItem, thumb: Data? = nil) -> [String: Any]? {
+    static func entry(for item: TrayItem, thumb: Data? = nil, text: Data? = nil) -> [String: Any]? {
         guard let type = UTType(item.uti) else { return nil }
         var entry: [String: Any] = [:]
         if type.conforms(to: .image) {
@@ -162,24 +163,35 @@ extension KeyboardClipboard {
                 .jpegData(compressionQuality: 0.6) else { return nil }
             entry[thumbType] = thumb
         } else if type.conforms(to: .text) || type.conforms(to: .url) {
-            guard item.size <= maxTextBytes, let data = try? Data(contentsOf: item.fileURL) else { return nil }
-            let text: String?
-            if type.conforms(to: .rtf) {
-                text = try? NSAttributedString(data: data, options: [.documentType: NSAttributedString.DocumentType.rtf],
-                                               documentAttributes: nil).string
-            } else if type.conforms(to: .html) {
-                return nil   // needs WebKit on the main thread to flatten; not worth it here
+            if let text {
+                entry[textType] = text   // read once: flattening HTML on every board change is slow
             } else {
-                text = String(data: data, encoding: .utf8)
+                guard item.size <= maxTextBytes, let data = try? Data(contentsOf: item.fileURL),
+                      let words = plainText(data, type: type),
+                      !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+                entry[textType] = Data(words.utf8)
             }
-            guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-            entry[textType] = Data(text.utf8)
         } else {
             return nil
         }
         guard let meta = try? JSONEncoder().encode(Meta(id: item.id.uuidString, name: item.name, uti: item.uti)) else { return nil }
         entry[metaType] = meta
         return entry
+    }
+
+    /// The words of a text item. What is copied from Safari, Notes or Mail and saved by a shortcut is
+    /// HTML or RTF, and a card of markup is no use: it goes over as the words alone.
+    static func plainText(_ data: Data, type: UTType) -> String? {
+        let rich: NSAttributedString.DocumentType? =
+            type.conforms(to: .html) ? .html : type.conforms(to: .flatRTFD) ? .rtfd
+            : type.conforms(to: .rtf) || data.starts(with: Data("{\\rtf".utf8)) ? .rtf : nil
+        guard let rich else { return String(data: data, encoding: .utf8) }
+        // UTF-8 said out loud: HTML that names no charset is otherwise read as Latin-1, and Korean comes out garbled.
+        let read = { try? NSAttributedString(data: data, options: [
+            .documentType: rich, .characterEncoding: String.Encoding.utf8.rawValue,
+        ], documentAttributes: nil).string }
+        // The HTML reader is WebKit, which runs on the main thread only.
+        return Thread.isMainThread ? read() : DispatchQueue.main.sync(execute: read)
     }
 
     /// A photo's PNG is several times its file; the largest size that fits `bytes` is the one returned.

@@ -60,4 +60,13 @@ final class KeyboardClipboardTests: XCTestCase {
         XCTAssertEqual(KeyboardClipboard.cards()?.map(\.id), ["king"])
         XCTAssertEqual(KeyboardClipboard.settings.haptic, 3)
     }
+
+    func testFormattedTextGoesToTheKeyboardAsItsWords() {
+        let html = Data("<html><body><p>세종 <b>대왕</b></p></body></html>".utf8)
+        XCTAssertEqual(KeyboardClipboard.plainText(html, type: .html)?.trimmingCharacters(in: .whitespacesAndNewlines), "세종 대왕")
+        let rtf = Data(#"{\rtf1\ansi hello}"#.utf8)
+        XCTAssertEqual(KeyboardClipboard.plainText(rtf, type: .rtf), "hello")
+        XCTAssertEqual(KeyboardClipboard.plainText(rtf, type: .plainText), "hello")   // RTF source saved as .txt
+        XCTAssertEqual(KeyboardClipboard.plainText(Data("그냥 글".utf8), type: .utf8PlainText), "그냥 글")
+    }
 }

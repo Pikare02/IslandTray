@@ -30,7 +30,9 @@ enum RichText {
         let documentType: NSAttributedString.DocumentType =
             type.conforms(to: .html) ? .html : type.conforms(to: .flatRTFD) ? .rtfd : .rtf
         let text = try? NSAttributedString(
-            data: data, options: [.documentType: documentType], documentAttributes: nil
+            // UTF-8 said out loud: HTML that names no charset is otherwise read as Latin-1.
+            data: data, options: [.documentType: documentType, .characterEncoding: String.Encoding.utf8.rawValue],
+            documentAttributes: nil
         ).string
         guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return text
