@@ -180,6 +180,9 @@ struct TrayView: View {
                     // last read it.
                     await model.refresh()
                     await model.removeDeletedOnKeyboard()
+                    // Now, not at the next turn of the timer below: the keyboard's sync button
+                    // brings the app forward for exactly this.
+                    await model.syncCloud()
                     await model.flushExported()
                     // Whatever the user sent here through another app's
                     // "ファイルに保存" while we were away.

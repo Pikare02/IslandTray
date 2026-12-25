@@ -214,6 +214,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         clipboard.onInsert = { [weak self] in self?.proxy.insertText($0) }
         clipboard.onClose = { [weak self] in self?.clipboard.isHidden = true; self?.setExpanded(false) }
         clipboard.host = self
+        clipboard.onSync = { [weak self] in self?.openApp() }
         view.addSubview(clipboard)
         bar.onPick = { [weak self] text in
             guard let self else { return }
@@ -248,6 +249,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         loadShortcuts()
         NotificationCenter.default.addObserver(forName: .NSExtensionHostWillEnterForeground, object: nil, queue: .main) { [weak self] _ in
             self?.settings = KeyboardClipboard.settings
+            self?.rereadClipboard()
         }
         heightConstraint = view.heightAnchor.constraint(equalToConstant: 245)
         heightConstraint.priority = .init(999)
@@ -458,6 +460,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         settings = KeyboardClipboard.settings
+        rereadClipboard()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -592,6 +595,11 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     private var openedApp = false
 
     /// Keyboards have no `UIApplication.shared`; the one up the responder chain opens the URL.
+    /// Back from the app, or shown again: the open clipboard screen shows what the app has handed over since.
+    private func rereadClipboard() {
+        if !clipboard.isHidden { clipboard.reload(fullAccess: hasFullAccess) }
+    }
+
     private func openApp(_ screen: String = "clipboard") {
         guard let url = URL(string: "islandtray://\(screen)") else { return }
         var responder: UIResponder? = self

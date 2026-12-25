@@ -5,11 +5,14 @@ import UIKit
 final class ClipboardPanel: UIView {
     var onInsert: ((String) -> Void)?
     var onClose: (() -> Void)?
+    /// Brings Island Tray forward: only the app can hand its board over again and sync with iCloud.
+    var onSync: (() -> Void)?
     /// Sounds, haptics and the repeating delete are the keyboard's own.
     weak var host: KeyHost?
 
     private static let closeKey = KeySpec(symbol: "keyboard", kind: .shift, isFunction: true)
     private static let pasteKey = KeySpec(symbol: "doc.on.clipboard", kind: .shift, isFunction: true)
+    private static let syncKey = KeySpec(symbol: "arrow.triangle.2.circlepath", kind: .shift, isFunction: true)
     private static let deleteKey = KeySpec(symbol: "delete.backward", kind: .backspace, isFunction: true)
     private static let textTag = 1
     private static let cardKey = KeySpec(kind: .text(taps: [], cycles: false))
@@ -20,6 +23,7 @@ final class ClipboardPanel: UIView {
     private let close = ClipboardPanel.barButton(closeKey)
     /// Types what the phone itself has copied, which is not on Island Tray's board until it is added there.
     private let paste = ClipboardPanel.barButton(pasteKey)
+    private let sync = ClipboardPanel.barButton(syncKey)
     private let delete = ClipboardPanel.barButton(deleteKey)
     private var cards: [KeyboardClipboard.Card] = []
     /// Shown over a card that is held; tapping it removes the card.
@@ -59,6 +63,11 @@ final class ClipboardPanel: UIView {
         delete.addAction(UIAction { [weak self] _ in self?.host?.keyDown(Self.deleteKey) }, for: .touchDown)
         delete.addAction(UIAction { [weak self] _ in self?.host?.keyCancelled(Self.deleteKey) },
                          for: [.touchUpInside, .touchUpOutside, .touchCancel])
+        sync.accessibilityLabel = "동기화"
+        sync.addAction(UIAction { [weak self] _ in
+            self?.host?.keyDown(Self.closeKey)
+            self?.onSync?()
+        }, for: .touchUpInside)
         paste.accessibilityLabel = "붙여넣기"
         paste.addAction(UIAction { [weak self] _ in
             guard let self else { return }
@@ -79,7 +88,7 @@ final class ClipboardPanel: UIView {
             self.scroll.contentOffset = at
             self.status.text = "지웠습니다"
         }, for: .touchUpInside)
-        [scroll, message, status, close, paste, delete].forEach(addSubview)
+        [scroll, message, status, close, paste, sync, delete].forEach(addSubview)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -201,6 +210,7 @@ final class ClipboardPanel: UIView {
         close.frame = CGRect(x: left, y: y, width: keyW, height: barH)
         delete.frame = CGRect(x: right - keyW, y: y, width: keyW, height: barH)
         paste.frame = CGRect(x: close.frame.maxX + pad, y: y, width: keyW, height: barH)
-        status.frame = CGRect(x: paste.frame.maxX + pad, y: y, width: delete.frame.minX - paste.frame.maxX - 2 * pad, height: barH)
+        sync.frame = CGRect(x: paste.frame.maxX + pad, y: y, width: keyW, height: barH)
+        status.frame = CGRect(x: sync.frame.maxX + pad, y: y, width: delete.frame.minX - sync.frame.maxX - 2 * pad, height: barH)
     }
 }
