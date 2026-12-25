@@ -8,6 +8,13 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.13] — 2026-12-25
+
+### Fixed
+- Clearing the keyboard's typing history could be undone by a keyboard still
+  open in another app, which wrote its own copy back. Every open keyboard
+  now drops its copy.
+
 ## [1.13.12] — 2026-12-25
 
 ### Added
