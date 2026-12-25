@@ -151,7 +151,20 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     private let haptic = UIImpactFeedbackGenerator(style: .rigid)
     /// The app's keyboard settings: read when the keyboard comes up, when its app comes back to the
     /// front, and at each pick -- a keyboard left on screen while they changed is not shown again.
-    private var settings = KeyboardClipboard.Settings()
+    private var settings = KeyboardClipboard.Settings() {
+        didSet {
+            // The app cannot reach the keyboard's files, so it asks by counting up.
+            let seen = UserDefaults.standard
+            if settings.forgetWords != seen.integer(forKey: "forgottenWords") {
+                seen.set(settings.forgetWords, forKey: "forgottenWords")
+                nextWord.forget()
+            }
+            if settings.forgetHanja != seen.integer(forKey: "forgottenHanja") {
+                seen.set(settings.forgetHanja, forKey: "forgottenHanja")
+                Hanja.forget()
+            }
+        }
+    }
     private struct Voice { let node: AVAudioPlayerNode, plain: AVAudioPCMBuffer, loud: AVAudioPCMBuffer }
     private let engine = AVAudioEngine()
     private var voices: [SystemSoundID: Voice] = [:]
@@ -414,6 +427,8 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         }
     }
 
+    /// Remembers the word just picked from the candidates. Words typed out by hand are not kept:
+    /// only a pick says the word was one the user wanted offered.
     private func finishWord() {
         // Addresses, numbers and sign-in fields are not prose; never remember them.
         switch proxy.keyboardType ?? .default {
@@ -662,12 +677,10 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
             break // handled on key down
         case .space:
             commit()
-            finishWord()
             proxy.insertText(" ")
         case .enter:
             guard proxy.enablesReturnKeyAutomatically != true || proxy.hasText else { break }
             commit()
-            finishWord()
             proxy.insertText("\n")
         case .clipboard:
             // Island Tray's clipboard board as cards, in place of the keys.

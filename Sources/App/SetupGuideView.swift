@@ -601,6 +601,7 @@ struct KeyboardSettingsSection: View {
                     .onChange(of: keyboardSpacesAfterPick) { _, _ in KeyboardClipboard.publishSettings() }
                 level(L.s("keyboard.settings.haptic"), $hapticLevel)
                 level(L.s("keyboard.settings.sound"), $soundLevel)
+                ForEach(["all", "words", "hanja"], id: \.self) { ForgetButton(kind: $0) }
                 Text(L.s("keyboard.settings.steps")).font(.callout)
                 Button(L.s("keyboard.settings.openSettings")) {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
@@ -626,5 +627,27 @@ struct KeyboardSettingsSection: View {
             }
             .onChange(of: value.wrappedValue) { _, _ in KeyboardClipboard.publishSettings() }
         }
+    }
+}
+
+/// Erases what the keyboard learned, after a warning. `kind` is "all", "words" or "hanja".
+private struct ForgetButton: View {
+    let kind: String
+    @AppStorage("keyboardForgetWords", store: TraySettings.store) private var forgetWords = 0
+    @AppStorage("keyboardForgetHanja", store: TraySettings.store) private var forgetHanja = 0
+    @State private var asks = false
+
+    var body: some View {
+        Button(L.s("keyboard.settings.forget.\(kind)"), role: .destructive) { asks = true }
+            .alert(L.s("keyboard.settings.forget.\(kind)"), isPresented: $asks) {
+                Button(L.s("common.delete"), role: .destructive) {
+                    if kind != "hanja" { forgetWords = (forgetWords + 1) % 256 }
+                    if kind != "words" { forgetHanja = (forgetHanja + 1) % 256 }
+                    KeyboardClipboard.publishSettings()
+                }
+                Button(L.s("common.cancel"), role: .cancel) {}
+            } message: {
+                Text(L.s("keyboard.settings.forget.\(kind).message"))
+            }
     }
 }

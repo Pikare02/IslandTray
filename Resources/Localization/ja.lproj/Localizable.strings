@@ -268,6 +268,12 @@
 "keyboard.settings.autoSpace" = "候補を選んだあとにスペースを入れる";
 "keyboard.settings.haptic" = "触覚の強さ";
 "keyboard.settings.sound" = "キー音の大きさ";
+"keyboard.settings.forget.all" = "入力履歴をすべて消去";
+"keyboard.settings.forget.all.message" = "入力から覚えた単語と漢字の選択履歴がすべて、次にキーボードを開いたときに消えます。元に戻せません。";
+"keyboard.settings.forget.words" = "単語予測の履歴を消去";
+"keyboard.settings.forget.words.message" = "入力から覚えた単語が、次にキーボードを開いたときに消えます。元に戻せません。";
+"keyboard.settings.forget.hanja" = "漢字の選択履歴を消去";
+"keyboard.settings.forget.hanja.message" = "選んだ漢字の履歴が、次にキーボードを開いたときに消えます。元に戻せません。";
 "keyboard.settings.steps" = "設定 > 一般 > キーボード > キーボード > 新しいキーボードを追加 で IslandTray の「휙 한글」を追加し、そのキーボードの「フルアクセスを許可」をオンにしてください。クリップボードボタンとキーの音・触覚に必要です。キーボードは通信しません。";
 "keyboard.settings.openSettings" = "設定を開く";
 "keyboard.settings.footer" = "オンにすると、クリップボードボードのテキストと画像（新しい順に20件）をキーボードのクリップボードボタンから取り出せます。オフにするとキーボードに渡した内容は消去されます。オンの間、IslandTray と同じ署名アカウントでインストールした他のアプリも、そのコピーを読める可能性があります。キーボード自体の削除は iOS の設定で行います。";

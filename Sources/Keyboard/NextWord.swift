@@ -46,6 +46,12 @@ struct NextWord {
             .sorted { $0.value > $1.value }.prefix(5).map(\.key)
     }
 
+    mutating func forget() {
+        pairs = [:]
+        dirty = false
+        try? FileManager.default.removeItem(at: Self.file)
+    }
+
     mutating func save() {
         guard dirty, let data = try? JSONEncoder().encode(pairs) else { return }
         try? data.write(to: Self.file, options: .atomic)

@@ -51,6 +51,11 @@ enum Hanja {
     private static var picks: [String: [String: Int]] =
         (try? Data(contentsOf: picksFile)).flatMap { try? JSONDecoder().decode([String: [String: Int]].self, from: $0) } ?? [:]
 
+    static func forget() {
+        picks = [:]
+        try? FileManager.default.removeItem(at: picksFile)
+    }
+
     static func learn(_ pairs: [[String]]) {
         for p in pairs where p.count == 2 { picks[p[0], default: [:]][p[1], default: 0] += 1 }
         if let data = try? JSONEncoder().encode(picks) { try? data.write(to: picksFile, options: .atomic) }

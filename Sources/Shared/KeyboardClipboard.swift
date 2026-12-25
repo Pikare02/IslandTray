@@ -32,15 +32,18 @@ enum KeyboardClipboard {
         var spacesAfterPick = true
         /// 0 (off) to 4; 3 is the keyboard as it was before there was a setting, 4 is beyond it.
         var haptic = 3, sound = 3
+        /// Each goes up when the user asks the keyboard to forget that kind of thing it learned.
+        var forgetWords = 0, forgetHanja = 0
 
         init(_ bytes: Data? = nil) {
             guard let bytes = bytes.map(Array.init), bytes.count >= 3 else { return }
             spacesAfterPick = bytes[0] != 0
             haptic = min(Int(bytes[1]), 4)
             sound = min(Int(bytes[2]), 4)
+            if bytes.count > 4 { forgetWords = Int(bytes[3]); forgetHanja = Int(bytes[4]) }
         }
 
-        var bytes: Data { Data([spacesAfterPick ? 1 : 0, UInt8(haptic), UInt8(sound)]) }
+        var bytes: Data { Data([spacesAfterPick ? 1 : 0, UInt8(haptic), UInt8(sound), UInt8(forgetWords % 256), UInt8(forgetHanja % 256)]) }
     }
 
     /// What the app last said, as the keyboard reads it. Kept in the

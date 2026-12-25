@@ -268,6 +268,12 @@
 "keyboard.settings.autoSpace" = "Space after a picked word";
 "keyboard.settings.haptic" = "Haptic strength";
 "keyboard.settings.sound" = "Key sound volume";
+"keyboard.settings.forget.all" = "Clear all typing history";
+"keyboard.settings.forget.all.message" = "Everything the keyboard learned, the words you type and your hanja picks, is erased the next time the keyboard opens. This cannot be undone.";
+"keyboard.settings.forget.words" = "Clear word predictions";
+"keyboard.settings.forget.words.message" = "The words the keyboard learned from your typing are erased the next time the keyboard opens. This cannot be undone.";
+"keyboard.settings.forget.hanja" = "Clear hanja picks";
+"keyboard.settings.forget.hanja.message" = "The hanja you picked are forgotten the next time the keyboard opens. This cannot be undone.";
 "keyboard.settings.steps" = "In Settings > General > Keyboard > Keyboards > Add New Keyboard, add IslandTray's “휙 한글”, then turn on Allow Full Access for it. The clipboard button, key sounds and haptics need it. The keyboard never uses the network.";
 "keyboard.settings.openSettings" = "Open Settings";
 "keyboard.settings.footer" = "While on, the text and images on the clipboard board (the newest 20) can be picked from the keyboard's clipboard button. Turning it off erases what was handed to the keyboard. While on, other apps installed under the same signing account as IslandTray could read that copy too. Removing the keyboard itself is done in iOS Settings.";
