@@ -138,8 +138,6 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     private var repeatTimer: Timer?
     private var replaceCount = 0     // characters a picked candidate replaces
     private var spaceAfterPick = false
-    /// The app's "space after a picked word" switch, read each time the keyboard comes up.
-    private var autoSpace = true
     private let checker = UITextChecker()
     private var nextWord = NextWord()
     // A short, crisp tick on touch down. Tune style/intensity here if it feels off on device:
@@ -196,7 +194,9 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
             guard self.spaceAfterPick else { return self.showCandidates([]) }
             self.finishWord()
             // Off in the app's Labs settings: particles usually follow a word directly in Korean.
-            guard self.autoSpace else { return self.showCandidates([]) }
+            // Asked at each pick: a keyboard left up while the switch was changed is not shown again, so
+            // reading it when the keyboard appears kept the old answer.
+            guard KeyboardClipboard.spacesAfterPick else { return self.showCandidates([]) }
             // A picked word is a finished word: space, then what usually follows it.
             self.proxy.insertText(" ")
             self.showCompletions()
@@ -371,11 +371,6 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         }
         guard (proxy.textContentType ?? nil) == nil else { return }
         nextWord.learn(from: proxy.documentContextBeforeInput ?? "")
-    }
-
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        if hasFullAccess { autoSpace = KeyboardClipboard.spacesAfterPick }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
