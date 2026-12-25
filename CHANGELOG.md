@@ -8,6 +8,24 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.8] — 2026-12-25
+
+### Added
+- **Haptic strength and key sound volume.** Two sliders in the keyboard's
+  settings, off and four steps each. The top sound step is the stock key
+  sound as before; the quieter ones play the same sound through a player.
+- **Paste in the keyboard's clipboard screen.** A button beside the keyboard
+  button types the text the phone itself has copied, without adding it to
+  Island Tray first.
+- **Flick the clipboard key up for the keyboard's settings.** It opens Island
+  Tray on a screen of just those settings, with a button back to the rest.
+
+### Changed
+- The keyboard's settings travel with its clipboard list instead of on a
+  pasteboard of their own, and the keyboard remembers the last ones it read.
+- The keyboard's copy of the clipboard is handed over again every time
+  Island Tray comes to the front, not only when it starts.
+
 ## [1.13.7] — 2026-12-25
 
 ### Changed
