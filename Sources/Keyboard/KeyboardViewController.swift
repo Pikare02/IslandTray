@@ -167,10 +167,10 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
                     nextWord = NextWord()
                 }
             }
-            if settings.forgetHanja != appliedHanja {
-                appliedHanja = settings.forgetHanja
-                if seen.integer(forKey: "forgottenHanja") != appliedHanja {
-                    seen.set(appliedHanja, forKey: "forgottenHanja")
+            if settings.forgetHanja != Self.appliedHanja {
+                Self.appliedHanja = settings.forgetHanja
+                if seen.integer(forKey: "forgottenHanja") != Self.appliedHanja {
+                    seen.set(Self.appliedHanja, forKey: "forgottenHanja")
                     Hanja.forget()
                 } else {
                     Hanja.reload()
@@ -180,7 +180,8 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     }
     /// The erase this process's own copy of each history is level with.
     private var appliedWords = UserDefaults.standard.integer(forKey: "forgottenWords")
-    private var appliedHanja = UserDefaults.standard.integer(forKey: "forgottenHanja")
+    /// Static like the picks it speaks for: both live as long as the process, not this controller.
+    private static var appliedHanja = UserDefaults.standard.integer(forKey: "forgottenHanja")
     private struct Voice { let node: AVAudioPlayerNode, plain: AVAudioPCMBuffer, loud: AVAudioPCMBuffer }
     private let engine = AVAudioEngine()
     private var voices: [SystemSoundID: Voice] = [:]
@@ -218,6 +219,8 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         view.addSubview(clipboard)
         bar.onPick = { [weak self] text in
             guard let self else { return }
+            // An erase asked for since this keyboard came up must land before the pick is remembered.
+            self.settings = KeyboardClipboard.settings
             self.feedback(for: KeySpec(kind: .text(taps: [], cycles: false)))
             self.commit()
             // After a one-syllable hanja pick ("朴준영") go straight on to the rest, and remember the finished name.
@@ -465,6 +468,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        settings = KeyboardClipboard.settings  // a pending erase drops the history before it is saved
         nextWord.save()
     }
 
