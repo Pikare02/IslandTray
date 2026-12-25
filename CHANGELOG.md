@@ -8,6 +8,13 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.12] — 2026-12-25
+
+### Added
+- Holding a card in the keyboard's clipboard screen shows a red erase button.
+  The card leaves the keyboard at once, and Island Tray's clipboard the next
+  time the app is opened.
+
 ## [1.13.11] — 2026-12-25
 
 ### Added
