@@ -217,8 +217,11 @@ final class KeyView: UIView {
 
     private func petalLabel(_ text: String, center: CGPoint, in host: UIView) {
         let l = UILabel()
-        l.attributedText = NSAttributedString(string: text, attributes: [
-            .font: UIFont.systemFont(ofSize: text.count > 1 ? 20 : 27), .foregroundColor: UIColor.label, .languageIdentifier: "ko"])
+        // A flick that is an action, not a character, is named by its symbol.
+        if let icon = UIImage(systemName: text, withConfiguration: UIImage.SymbolConfiguration(pointSize: 22)) {
+            l.attributedText = NSAttributedString(attachment: NSTextAttachment(image: icon.withTintColor(.label)))
+        } else { l.attributedText = NSAttributedString(string: text, attributes: [
+            .font: UIFont.systemFont(ofSize: text.count > 1 ? 20 : 27), .foregroundColor: UIColor.label, .languageIdentifier: "ko"]) }
         l.sizeToFit()
         l.center = center
         host.addSubview(l)
