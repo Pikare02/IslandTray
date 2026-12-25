@@ -8,6 +8,12 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.10] — 2026-12-25
+
+### Changed
+- Flicking up on the keyboard's clipboard key shows a gear, not the word for
+  settings.
+
 ## [1.13.9] — 2026-12-25
 
 ### Fixed
