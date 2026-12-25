@@ -588,6 +588,7 @@ struct KeyboardSettingsSection: View {
     @AppStorage("keyboardSpacesAfterPick", store: TraySettings.store) private var keyboardSpacesAfterPick = true
     @AppStorage("keyboardHapticLevel", store: TraySettings.store) private var hapticLevel = 3
     @AppStorage("keyboardSoundLevel", store: TraySettings.store) private var soundLevel = 3
+    @AppStorage("keyboardClipboardLastWrite", store: TraySettings.store) private var lastWrite = "–"
 
     var body: some View {
         Section {
@@ -602,6 +603,9 @@ struct KeyboardSettingsSection: View {
                 level(L.s("keyboard.settings.haptic"), $hapticLevel)
                 level(L.s("keyboard.settings.sound"), $soundLevel)
                 ForEach(["all", "words", "hanja"], id: \.self) { ForgetButton(kind: $0) }
+                // When the keyboard's cards were last written: time, cards of board items, items read back.
+                LabeledContent(L.s("keyboard.settings.lastWrite"), value: lastWrite)
+                    .font(.footnote).foregroundStyle(.secondary)
                 Text(L.s("keyboard.settings.steps")).font(.callout)
                 Button(L.s("keyboard.settings.openSettings")) {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }

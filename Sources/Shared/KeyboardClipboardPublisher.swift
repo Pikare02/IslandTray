@@ -81,6 +81,11 @@ extension KeyboardClipboard {
             settings.forgetHanja = TraySettings.store.integer(forKey: "keyboardForgetHanja")
             entries.append([settingsType: settings.bytes])
             UIPasteboard(name: pasteboardName, create: true)?.items = noting(deleted: gone, in: entries)
+            // What was handed over last and what reads back, for the settings screen: the keyboard
+            // cannot say why a card is missing, and a write refused in the background fails silently.
+            let back = UIPasteboard(name: pasteboardName, create: false)?.numberOfItems ?? -1
+            TraySettings.store.set("\(Date().formatted(date: .omitted, time: .standard)) · \(entries.count - 1)/\(board.count) · \(back)",
+                                   forKey: "keyboardClipboardLastWrite")
             TraySettings.store.set(sizes.filter { kept.contains($0.key) }, forKey: recordKey)
         }
         // Leaving the app right after a change must not freeze the write half done until the app is
@@ -109,6 +114,20 @@ extension KeyboardClipboard {
             guard let board = UIPasteboard(name: pasteboardName, create: false) else { return }
             board.items = noting(deleted: deleted.filter { !ids.contains($0) }, in: board.items)
         }
+    }
+
+    /// The switch off and on again, in one go: every pasteboard thrown away and written anew. What
+    /// the keyboard's sync button asks for -- a list that will not update has come back this way.
+    static func republish(_ items: [TrayItem]) {
+        queue.async {
+            let gone = deleted
+            for id in publishedIDs() { UIPasteboard.remove(withName: originalName(id)) }
+            UIPasteboard.remove(withName: pasteboardName)
+            TraySettings.store.removeObject(forKey: recordKey)
+            // The cards removed on the keyboard must outlive the list that named them.
+            if !gone.isEmpty { UIPasteboard(name: pasteboardName, create: true)?.items = noting(deleted: gone, in: []) }
+        }
+        publish(items)
     }
 
     static func unpublish() {
