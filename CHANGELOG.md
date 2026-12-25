@@ -8,6 +8,22 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.5] — 2026-12-25
+
+### Changed
+- **PNG is now a clipboard setting, not a keyboard one.** A photo added to the
+  clipboard board is stored as a PNG (long side up to 4096 px), so copying it,
+  dragging it out and picking it in the keyboard all hand over the same PNG.
+  Settings → Keep what you copy → Keep photos as PNG, on by default; it
+  replaces the Labs switch from 1.13.4. Photos already on the board stay in
+  the format they have, and GIFs stay GIFs.
+
+### Fixed
+- **A new clipboard item reaches the keyboard right away.** The clipboard
+  shortcut now waits until the keyboard has the item instead of leaving it to
+  finish in the background, and a card's picture is made once rather than
+  again for every card on each change.
+
 ## [1.13.4] — 2026-12-25
 
 ### Added
