@@ -8,6 +8,13 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.21] — 2026-12-25
+
+### Security
+- The clean-up of copied HTML from 1.13.19 could be got around with a style
+  or script left open. It now keeps only a short list of plain structural
+  tags and drops everything else.
+
 ## [1.13.20] — 2026-12-25
 
 ### Fixed
