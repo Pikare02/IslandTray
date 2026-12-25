@@ -8,6 +8,14 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.6] — 2026-12-25
+
+### Fixed
+- **Turning off "Space after a picked word" now takes effect.** The keyboard
+  read the switch only when it came up, and a keyboard left on screen while
+  the switch was changed never came up again, so it went on adding the space.
+  It now asks at each pick.
+
 ## [1.13.5] — 2026-12-25
 
 ### Changed
