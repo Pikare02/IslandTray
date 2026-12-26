@@ -216,6 +216,10 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
             self.setExpanded(!self.expanded, animated: true)
         }, for: .touchUpInside)
         view.addSubview(expandButton)
+        handBack.tintColor = .secondaryLabel
+        handBack.isHidden = true
+        handBack.addAction(UIAction { [weak self] _ in self?.oneHand = 0 }, for: .touchUpInside)
+        view.addSubview(handBack)
         clipboard.isHidden = true
         clipboard.onInsert = { [weak self] in self?.proxy.insertText($0) }
         clipboard.onClose = { [weak self] in self?.clipboard.isHidden = true; self?.setExpanded(false) }
@@ -284,7 +288,8 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         let barH: CGFloat = 36
         let rows = mode.isTwoSet
         let gapX: CGFloat = 6, gapY: CGFloat = rows ? (land ? 6 : 11) : (land ? 5 : 7), bottom: CGFloat = 0
-        let left = view.safeAreaInsets.left + 8, right = view.safeAreaInsets.right + 8
+        let (padL, padR) = handPads
+        let left = view.safeAreaInsets.left + 8 + padL, right = view.safeAreaInsets.right + 8 + padR
         let w = (view.bounds.width - left - right - 4 * gapX) / 5
         let h = (view.bounds.height - barH - bottom - 3 * gapY) / 4
         let chevronW: CGFloat = expandButton.isHidden ? 0 : 44
@@ -296,12 +301,16 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         view.bringSubviewToFront(expandButton)
         KeyView.gap = CGSize(width: gapX, height: gapY)
         // Row layouts: ten units across, each key inset by half a gap, as stock lays 두벌식 out.
-        let unit = (view.bounds.width - view.safeAreaInsets.left - view.safeAreaInsets.right) / 10
+        let unit = keyUnit
+        handBack.isHidden = oneHand == 0 || padL + padR == 0
+        handBack.setImage(UIImage(systemName: oneHand == 1 ? "chevron.compact.left" : "chevron.compact.right",
+                                  withConfiguration: UIImage.SymbolConfiguration(pointSize: 44, weight: .regular)), for: .normal)
+        handBack.frame = CGRect(x: oneHand == 1 ? view.bounds.width - padR : 0, y: barH, width: max(padL, padR), height: view.bounds.height - barH)
         for kv in keyViews {
             let s = kv.spec
             let y = barH + CGFloat(s.row) * (h + gapY)
             if s.w > 0 {
-                kv.frame = CGRect(x: view.safeAreaInsets.left + s.x * unit + gapX / 2, y: y, width: s.w * unit - gapX, height: h)
+                kv.frame = CGRect(x: view.safeAreaInsets.left + padL + s.x * unit + gapX / 2, y: y, width: s.w * unit - gapX, height: h)
             } else {
                 kv.frame = CGRect(x: left + CGFloat(s.col) * (w + gapX), y: y, width: w,
                                   height: h * CGFloat(s.rowSpan) + gapY * CGFloat(s.rowSpan - 1))
@@ -313,9 +322,9 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
             let before = row.filter { $0.frame.maxX <= kv.frame.minX }.map(\.frame.maxX).max()
             let after = row.filter { $0.frame.minX >= kv.frame.maxX }.map(\.frame.minX).min()
             kv.touchOutset = UIEdgeInsets(top: kv.spec.row == 0 ? 0 : gapY / 2,
-                                          left: before.map { (kv.frame.minX - $0) / 2 } ?? kv.frame.minX,
+                                          left: before.map { (kv.frame.minX - $0) / 2 } ?? kv.frame.minX - padL,
                                           bottom: gapY / 2,
-                                          right: after.map { ($0 - kv.frame.maxX) / 2 } ?? view.bounds.width - kv.frame.maxX)
+                                          right: after.map { ($0 - kv.frame.maxX) / 2 } ?? view.bounds.width - padR - kv.frame.maxX)
         }
     }
 
@@ -630,7 +639,28 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
 
     private var slidePath: [CGPoint] = [], slideKeys: [Character] = [], slideLength: CGFloat = 0, sliding = false
 
-    private var keyUnit: CGFloat { (view.bounds.width - view.safeAreaInsets.left - view.safeAreaInsets.right) / 10 }
+    private var keyUnit: CGFloat {
+        (view.bounds.width - view.safeAreaInsets.left - view.safeAreaInsets.right - handPads.0 - handPads.1) / 10
+    }
+
+    // MARK: One-handed
+
+    /// 0: full width. 1: keys pushed to the left, for a left thumb. 2: to the right.
+    /// The system's own one-handed switch (held globe key) only reaches Apple's keyboards, so this
+    /// one has its own: the clipboard key flicked left or right, and the arrow in the gap to go back.
+    private var oneHand = UserDefaults.standard.integer(forKey: "oneHand") {
+        didSet {
+            UserDefaults.standard.set(oneHand, forKey: "oneHand")
+            view.setNeedsLayout()
+        }
+    }
+    private let handBack = UIButton(type: .system)
+
+    /// The room left empty beside the keys, as stock leaves it: about a fifth of the width. Portrait only.
+    private var handPads: (CGFloat, CGFloat) {
+        let gap = oneHand == 0 || isLandscape ? 0 : view.bounds.width * 0.2
+        return (oneHand == 2 ? gap : 0, oneHand == 1 ? gap : 0)
+    }
 
     /// The 두벌식 letter keys, by what they type.
     private var jamoCenters: [Character: CGPoint] {
@@ -828,6 +858,8 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         if heldFired { heldFired = false; return }
         // Flicked up: the keyboard's settings, which live in the app.
         if case .clipboard = spec.kind, flick == .north { return openApp("keyboard-settings") }
+        // Flicked sideways: the keys move to that side for one thumb.
+        if case .clipboard = spec.kind, flick == .west || flick == .east { oneHand = flick == .west ? 1 : 2; return }
         var keepBar = false
         defer { if !keepBar { showCompletions() }; updateArrowKey(); updateReturnKey() }
 

@@ -60,7 +60,7 @@ enum Layout {
             for i in keys.indices where settings.shiftFlick { if let tense = twoSetShift[keys[i].label] { keys[i].flicks = [.north: tense] } }
         }
         var clipboard = function("", "clipboard", .clipboard, row: 3, x: 1.25, w: 1.25)
-        clipboard.flicks = [.north: "gearshape"]
+        clipboard.flicks = clipboardFlicks
         return keys + [
             function("", "delete.backward", .backspace, row: 2, x: 8.7, w: 1.3),
             mode == .dubeol ? function("123", nil, .mode(.dubeolNumber), row: 3, x: 0, w: 1.25)
@@ -79,7 +79,7 @@ enum Layout {
             KeySpec(label: "#123", kind: .mode(.number), isFunction: true, col: 0, row: 0),
             KeySpec(label: "ABC", kind: .mode(.english), isFunction: true, col: 0, row: 1),
             KeySpec(label: "한글", kind: .mode(.hangul), isFunction: true, col: 0, row: 2),
-            KeySpec(label: "", symbol: "clipboard", kind: .clipboard, flicks: [.north: "gearshape"], isFunction: true, col: 0, row: 3),
+            KeySpec(label: "", symbol: "clipboard", kind: .clipboard, flicks: clipboardFlicks, isFunction: true, col: 0, row: 3),
             KeySpec(symbol: "delete.backward", kind: .backspace, isFunction: true, col: 4, row: 0),
             KeySpec(symbol: "return", kind: .enter, isFunction: true, col: 4, row: 2, rowSpan: 2),
             KeySpec(label: "띄어쓰기", kind: .space, isFunction: true, col: 4, row: 1),
@@ -121,6 +121,9 @@ enum Layout {
         for i in center.indices { center[i].col = 1 + i % 3; center[i].row = i / 3 }
         return side + center
     }
+
+    /// Up: the keyboard's settings. Sideways: one-handed, towards that side.
+    private static let clipboardFlicks: [Dir: String] = [.north: "gearshape", .west: "keyboard.onehanded.left", .east: "keyboard.onehanded.right"]
 
     private static func jamo(_ tap: String, _ flicks: [Dir: String]) -> KeySpec {
         KeySpec(label: tap, kind: .text(taps: [tap], cycles: false), flicks: flicks)
