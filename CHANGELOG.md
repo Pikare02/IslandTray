@@ -8,6 +8,16 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.23] — 2026-12-26
+
+### Changed
+- Keyboard clipboard screen: the clipboard button now opens Island Tray to add
+  what the phone has copied (text, a picture or a file) to the clipboard
+  board, hand the board to the keyboard again and sync with iCloud. It used
+  to type the copied text; tap the new card for that.
+- Its results ("Copied", "Deleted") show large over the cards for a moment
+  instead of staying in the small line at the bottom.
+
 ## [1.13.22] — 2026-12-26
 
 ### Added
