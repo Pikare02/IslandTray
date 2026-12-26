@@ -8,6 +8,12 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.26] — 2026-12-26
+
+### Added
+- Slide typing (experimental): a streak follows the finger across the keys,
+  widest at the finger and thinning behind it.
+
 ## [1.13.25] — 2026-12-26
 
 ### Added
