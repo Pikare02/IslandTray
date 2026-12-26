@@ -8,6 +8,13 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.27] — 2026-12-26
+
+### Added
+- One-handed keyboard: flick the clipboard key left or right and the keys
+  move to that side; the arrow in the gap brings them back. The system's own
+  switch (held globe key) only reaches Apple's keyboards. Portrait only.
+
 ## [1.13.26] — 2026-12-26
 
 ### Added
