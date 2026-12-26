@@ -8,6 +8,13 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.24] — 2026-12-26
+
+### Added
+- A second clipboard shortcut in Settings, for when the first one asks to
+  allow sharing on every run. It opens Island Tray, which reads the clipboard
+  itself, so Shortcuts has nothing to ask about.
+
 ## [1.13.23] — 2026-12-26
 
 ### Changed
