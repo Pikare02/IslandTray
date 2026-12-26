@@ -626,9 +626,61 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
 
     // MARK: KeyHost
 
+    // MARK: Slide typing
+
+    private var slidePath: [CGPoint] = [], slideKeys: [Character] = [], slideLength: CGFloat = 0, sliding = false
+
+    private var keyUnit: CGFloat { (view.bounds.width - view.safeAreaInsets.left - view.safeAreaInsets.right) / 10 }
+
+    /// The 두벌식 letter keys, by what they type.
+    private var jamoCenters: [Character: CGPoint] {
+        var out: [Character: CGPoint] = [:]
+        for kv in keyViews {
+            if case .text = kv.spec.kind, kv.spec.label.count == 1, let c = kv.spec.label.first, HangulComposer.isJamo(c) {
+                out[c] = kv.center
+            }
+        }
+        return out
+    }
+
+    func keyDragged(_ spec: KeySpec, to point: CGPoint) -> Bool {
+        guard settings.swipe, mode == .dubeol, case .text = spec.kind, let first = spec.label.first, jamoCenters[first] != nil else { return false }
+        if slidePath.isEmpty { slidePath = [jamoCenters[first]!]; slideKeys = [first] }
+        slideLength += hypot(point.x - slidePath[slidePath.count - 1].x, point.y - slidePath[slidePath.count - 1].y)
+        slidePath.append(point)
+        if let over = jamoCenters.first(where: { abs($0.value.x - point.x) < keyUnit / 2 && abs($0.value.y - point.y) < keyUnit / 2 })?.key,
+           over != slideKeys.last { slideKeys.append(over) }
+        // Three keys and two key widths: more than a flick up, which reaches the row above at most.
+        if !sliding, slideKeys.count >= 3, slideLength > keyUnit * 2 { sliding = true }
+        return sliding
+    }
+
+    func keyDragEnded(_ spec: KeySpec) -> Bool {
+        defer { slidePath = []; slideLength = 0; sliding = false }
+        guard sliding else { return false }
+        let centers = jamoCenters
+        var words: [String: Double] = [:]
+        for key in Swipe.startKeys(slidePath[0], centers: centers, unit: keyUnit) {
+            for (lower, upper) in Swipe.ranges(startingOn: key) {
+                for word in Hanja.words(from: lower, upTo: upper) where word.count <= 6 { words[word] = 0 }
+            }
+        }
+        for word in Swipe.common { words[word] = 0.25 }
+        for word in nextWord.complete("") { words[word] = 0.3 }   // what the user picked before
+        let found = Swipe.decode(slidePath, centers: centers, unit: keyUnit, words: words)
+        guard let best = found.first else { return true }
+        commit()
+        // A slid word is a whole word: it brings its own space, as on the stock keyboard.
+        if let last = proxy.documentContextBeforeInput?.last, !last.isWhitespace { proxy.insertText(" ") }
+        proxy.insertText(best)
+        showCandidates(Array(found.dropFirst()), replacing: best.count)
+        return true
+    }
+
     func keyDown(_ spec: KeySpec) {
         feedback(for: spec)
         heldFired = false
+        slidePath = []; slideLength = 0; sliding = false
         if case .backspace = spec.kind {
             backspace()
             repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: false) { [weak self] _ in

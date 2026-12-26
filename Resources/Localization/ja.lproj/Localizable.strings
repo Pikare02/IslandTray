@@ -276,6 +276,7 @@
 "keyboard.settings.shiftFlick" = "2ボル式：上フリックで濃音を入力";
 "keyboard.settings.capsLock" = "Shiftを2回タップでCaps Lock";
 "keyboard.settings.capsLockHold" = "Shiftを長押しでCaps Lock";
+"keyboard.settings.swipe" = "2ボル式でなぞって単語入力（実験）";
 "keyboard.settings.haptic" = "触覚の強さ";
 "keyboard.settings.sound" = "キー音の大きさ";
 "keyboard.settings.forget.all" = "入力履歴をすべて消去";

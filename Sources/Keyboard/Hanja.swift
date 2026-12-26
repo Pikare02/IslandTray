@@ -33,6 +33,40 @@ enum Hanja {
         }
     }
 
+    /// Every word from `lower` up to (not including) `upper`, in file order. For slide typing, which
+    /// wants the words that start with one consonant: the file is sorted, so they sit together.
+    static func words(from lower: String, upTo upper: String) -> [String] {
+        guard let data else { return [] }
+        return data.withUnsafeBytes { (buf: UnsafeRawBufferPointer) -> [String] in
+            func bound(_ key: [UInt8]) -> Int {
+                var lo = 0, hi = buf.count
+                while lo < hi {
+                    var start = (lo + hi) / 2
+                    while start > lo, buf[start - 1] != 10 { start -= 1 }
+                    var end = start
+                    while end < hi, buf[end] != 10 { end += 1 }
+                    var less = false
+                    for (i, k) in key.enumerated() {
+                        let b = start + i < end ? buf[start + i] : 0
+                        if b != k { less = b < k; break }
+                    }
+                    if less { lo = min(end + 1, hi) } else { hi = start }
+                }
+                return lo
+            }
+            var out: [String] = [], i = bound(Array(lower.utf8))
+            let stop = bound(Array(upper.utf8))
+            while i < stop {
+                var tab = i
+                while tab < stop, buf[tab] != 9, buf[tab] != 10 { tab += 1 }
+                out.append(String(decoding: UnsafeRawBufferPointer(rebasing: buf[i..<tab]), as: UTF8.self))
+                while i < stop, buf[i] != 10 { i += 1 }
+                i += 1
+            }
+            return out
+        }
+    }
+
     // MARK: Whole-block candidates
 
     struct Candidate {

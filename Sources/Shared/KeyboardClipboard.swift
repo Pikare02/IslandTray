@@ -44,6 +44,8 @@ enum KeyboardClipboard {
         var capsLock = true
         /// Whether holding shift locks it.
         var capsLockHold = true
+        /// 두벌식: whether sliding across the keys writes a word. Off unless asked for.
+        var swipe = false
 
         init(_ bytes: Data? = nil) {
             guard let bytes = bytes.map(Array.init), bytes.count >= 3 else { return }
@@ -52,12 +54,12 @@ enum KeyboardClipboard {
             sound = min(Int(bytes[2]), 4)
             if bytes.count > 4 { forgetWords = Int(bytes[3]); forgetHanja = Int(bytes[4]) }
             // Bits set mean "changed from the default", so a list written before these existed reads the same.
-            if bytes.count > 5 { vowelFlick = bytes[5] & 1 == 0; consonantFlick = bytes[5] & 2 == 0; tenseButton = bytes[5] & 4 != 0; shiftFlick = bytes[5] & 8 == 0; capsLock = bytes[5] & 16 == 0; capsLockHold = bytes[5] & 32 == 0 }
+            if bytes.count > 5 { vowelFlick = bytes[5] & 1 == 0; consonantFlick = bytes[5] & 2 == 0; tenseButton = bytes[5] & 4 != 0; shiftFlick = bytes[5] & 8 == 0; capsLock = bytes[5] & 16 == 0; capsLockHold = bytes[5] & 32 == 0; swipe = bytes[5] & 64 != 0 }
         }
 
         var bytes: Data {
             Data([spacesAfterPick ? 1 : 0, UInt8(haptic), UInt8(sound), UInt8(forgetWords % 256), UInt8(forgetHanja % 256),
-                  (vowelFlick ? 0 : 1) | (consonantFlick ? 0 : 2) | (tenseButton ? 4 : 0) | (shiftFlick ? 0 : 8) | (capsLock ? 0 : 16) | (capsLockHold ? 0 : 32)])
+                  (vowelFlick ? 0 : 1) | (consonantFlick ? 0 : 2) | (tenseButton ? 4 : 0) | (shiftFlick ? 0 : 8) | (capsLock ? 0 : 16) | (capsLockHold ? 0 : 32) | (swipe ? 64 : 0)])
         }
     }
 

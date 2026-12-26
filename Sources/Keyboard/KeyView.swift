@@ -26,6 +26,10 @@ protocol KeyHost: AnyObject {
     func moveCursor(by offset: Int)
     func moveCursor(lines: Int)
     func keyCancelled(_ spec: KeySpec)
+    /// The finger moved, to `point` in the keyboard's own view. True once the touch is a slide across keys.
+    func keyDragged(_ spec: KeySpec, to point: CGPoint) -> Bool
+    /// The finger lifted. True when it was a slide, which the host has dealt with.
+    func keyDragEnded(_ spec: KeySpec) -> Bool
 }
 
 final class KeyView: UIView {
@@ -183,6 +187,12 @@ final class KeyView: UIView {
             }
             return
         }
+        if let parent = superview, host?.keyDragged(spec, to: t.location(in: parent)) == true {
+            // A slide across the keys is neither a flick nor a hold.
+            holdTimer?.invalidate()
+            if dir != nil || showAll { dir = nil; showAll = false; updatePetals() }
+            return
+        }
         let dx = p.x - start.x, dy = p.y - start.y
         var new: Dir?
         if max(abs(dx), abs(dy)) > 14 {
@@ -199,6 +209,7 @@ final class KeyView: UIView {
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         let flick = dir, wasTracking = tracking
         finish()
+        if host?.keyDragEnded(spec) == true { return }
         if wasTracking { host?.keyCancelled(spec) } else { host?.keyUp(spec, flick: flick) }
     }
 

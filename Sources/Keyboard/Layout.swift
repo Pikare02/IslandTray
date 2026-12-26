@@ -66,9 +66,10 @@ enum Layout {
             mode == .dubeol ? function("123", nil, .mode(.dubeolNumber), row: 3, x: 0, w: 1.25)
                 : function("한글", nil, .mode(.dubeol), row: 3, x: 0, w: 1.25),
             clipboard,
-            KeySpec(label: "^_^", kind: .arrow, flicks: [.north: "漢字"], row: 3, x: 2.5, w: 1.25),
-            function("스페이스", nil, .space, row: 3, x: 3.75, w: 3.75),
-            function("", "return", .enter, row: 3, x: 7.5, w: 2.5),
+            function("스페이스", nil, .space, row: 3, x: 2.5, w: 5),
+            // Beside a return key that gave up a key's width for it, so the space bar keeps stock's.
+            KeySpec(label: "^_^", kind: .arrow, flicks: [.north: "漢字"], row: 3, x: 7.5, w: 1),
+            function("", "return", .enter, row: 3, x: 8.5, w: 1.5),
         ]
     }
 
@@ -84,9 +85,9 @@ enum Layout {
             KeySpec(label: "띄어쓰기", kind: .space, isFunction: true, col: 4, row: 1),
         ]
         // Same key in every mode, labelled like the Japanese flick keyboard's face-mark key: cycles the last consonant,
-        // else emoticons; flicks hanja, and ) ( where the ㆍ key is not there to do it.
+        // else emoticons; flicks hanja and ) (.
         let arrow = KeySpec(label: "^_^", kind: .arrow,
-                            flicks: mode == .hangul ? [.north: "漢字"] : [.east: ")", .west: "(", .north: "漢字"])
+                            flicks: [.east: ")", .west: "(", .north: "漢字"])
         let punctuation = flickKey(",.?!", [",", ".", "?", "!"])
         var center: [KeySpec]
         switch mode {
@@ -94,7 +95,7 @@ enum Layout {
             let consonant = { (group: String) in self.consonant(group, settings) }
             center = [
                 jamo("ㅣ", settings.vowelFlick ? [.east: "ㅏ", .west: "ㅓ", .south: "ㅑ", .north: "ㅕ"] : [:]),
-                jamo("ㆍ", [.west: "(", .east: ")", .south: "~"]),
+                jamo("ㆍ", [:]),
                 jamo("ㅡ", settings.vowelFlick ? [.east: "ㅛ", .west: "ㅠ", .south: "ㅜ", .north: "ㅗ"] : [:]),
                 consonant("ㄱㅋㄲ"), consonant("ㄴㄹ"), consonant("ㄷㅌㄸ"),
                 consonant("ㅂㅍㅃ"), consonant("ㅅㅎㅆ"), consonant("ㅈㅊㅉ"),

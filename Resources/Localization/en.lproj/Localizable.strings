@@ -276,6 +276,7 @@
 "keyboard.settings.shiftFlick" = "Two-set: flick up for the shifted letter";
 "keyboard.settings.capsLock" = "Double-tap Shift for Caps Lock";
 "keyboard.settings.capsLockHold" = "Hold Shift for Caps Lock";
+"keyboard.settings.swipe" = "Slide to type a word on 두벌식 (experimental)";
 "keyboard.settings.haptic" = "Haptic strength";
 "keyboard.settings.sound" = "Key sound volume";
 "keyboard.settings.forget.all" = "Clear all typing history";
