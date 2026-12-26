@@ -652,7 +652,56 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
            over != slideKeys.last { slideKeys.append(over) }
         // Three keys and two key widths: more than a flick up, which reaches the row above at most.
         if !sliding, slideKeys.count >= 3, slideLength > keyUnit * 2 { sliding = true }
+        if sliding { drawTrail() }
         return sliding
+    }
+
+    /// The streak that follows the finger, as on the stock keyboard: widest at the finger, thinning
+    /// to nothing behind it, and catching up when the finger stops.
+    private let trail = CAShapeLayer()
+    private var trailPoints: [(point: CGPoint, time: CFTimeInterval)] = []
+    private var trailLink: CADisplayLink?
+    private static let trailLife: CFTimeInterval = 0.4
+
+    private func drawTrail() {
+        trailPoints.append((slidePath[slidePath.count - 1], CACurrentMediaTime()))
+        guard trailLink == nil else { return }
+        trail.fillColor = UIColor.label.withAlphaComponent(0.32).cgColor
+        view.layer.addSublayer(trail)   // above keys laid out since
+        trailLink = CADisplayLink(target: self, selector: #selector(stepTrail))
+        trailLink?.add(to: .main, forMode: .common)
+    }
+
+    @objc private func stepTrail() {
+        let now = CACurrentMediaTime()
+        trailPoints.removeAll { now - $0.time > Self.trailLife }
+        guard trailPoints.count > 1 else {
+            trail.path = nil
+            if !sliding { trailLink?.invalidate(); trailLink = nil; trailPoints = [] }
+            return
+        }
+        // One edge out along the path and the other back, each point as far from the line as it is young.
+        var left: [CGPoint] = [], right: [CGPoint] = []
+        for i in trailPoints.indices {
+            let a = trailPoints[max(i - 1, 0)].point, b = trailPoints[min(i + 1, trailPoints.count - 1)].point
+            let d = max(hypot(b.x - a.x, b.y - a.y), 0.001)
+            let half = 5.5 * CGFloat(1 - (now - trailPoints[i].time) / Self.trailLife)
+            let n = CGPoint(x: -(b.y - a.y) / d * half, y: (b.x - a.x) / d * half), p = trailPoints[i].point
+            left.append(CGPoint(x: p.x + n.x, y: p.y + n.y))
+            right.append(CGPoint(x: p.x - n.x, y: p.y - n.y))
+        }
+        let path = UIBezierPath()
+        path.move(to: left[0])
+        (left.dropFirst() + right.reversed()).forEach(path.addLine)
+        path.close()
+        if let head = trailPoints.last {
+            let r = 5.5 * CGFloat(1 - (now - head.time) / Self.trailLife)
+            path.append(UIBezierPath(arcCenter: head.point, radius: r, startAngle: 0, endAngle: .pi * 2, clockwise: true))
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        trail.path = path.cgPath
+        CATransaction.commit()
     }
 
     func keyDragEnded(_ spec: KeySpec) -> Bool {
