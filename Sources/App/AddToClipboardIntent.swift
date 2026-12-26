@@ -31,7 +31,7 @@ struct AddToClipboardIntent: AppIntent, LiveActivityIntent {
     func perform() async throws -> some IntentResult {
         let files = content ?? []
         guard !files.isEmpty else {
-            guard let result = await fromPasteboard() else {
+            guard let result = await Self.fromPasteboard() else {
                 throw IntentMessage(L.s("clipboard.connectVariable"))
             }
             try await TrayStore.finishIntent(result, board: .clipboard)
@@ -63,7 +63,7 @@ struct AddToClipboardIntent: AppIntent, LiveActivityIntent {
     /// rather than reporting that it added nothing and leaving the person to
     /// guess which of the two happened: nil means there was nothing to read.
     @MainActor
-    private func fromPasteboard() async -> DropReceiver.Result? {
+    static func fromPasteboard() async -> DropReceiver.Result? {
         let board = UIPasteboard.general
         if let text = board.string, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             do {

@@ -5,6 +5,7 @@ final class LaunchRouterTests: XCTestCase {
     func testRoutes() {
         XCTAssertEqual(LaunchRouter.route(URL(string: "islandtray://drop")!), .drop)
         XCTAssertEqual(LaunchRouter.route(URL(string: "islandtray://clipboard")!), .clipboard)
+        XCTAssertEqual(LaunchRouter.route(URL(string: "islandtray://clipboard-add")!), .clipboardAdd)
         XCTAssertEqual(LaunchRouter.route(URL(string: "islandtray://keyboard-settings")!), .keyboardSettings)
         XCTAssertEqual(LaunchRouter.route(URL(string: "islandtray://drawer")!), .drawer)
         let id = UUID()

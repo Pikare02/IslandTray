@@ -198,6 +198,7 @@
 "コピーした内容をアプリのクリップボードに保存します。「クリップボードを取得」の出力をつなげてください。" = "Saves what you copied to the app's clipboard. Connect the output of “Get Clipboard” to it.";
 "内容" = "Content";
 "clipboard.connectVariable" = "Nothing to save. Connect the output of “Get Clipboard” to this action's Content field.";
+"clipboard.nothingToAdd" = "Nothing could be read from the clipboard. Check that pasting was allowed.";
 "settings.shortcut.install.clip" = "Add the clipboard shortcut";
 "settings.shortcut.install.note.share" = "The button opens a ready-made shortcut; tap Shortcuts in the sheet, then Add. It appears by itself in the share sheet of any app. The steps are for building it yourself.";
 "settings.shortcut.install.share" = "Add the share sheet shortcut";

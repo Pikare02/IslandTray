@@ -74,6 +74,8 @@ struct IslandTrayApp: App {
             NotificationCenter.default.post(name: .openClipboard, object: nil)
             // The keyboard's sync button (and its held clipboard key) comes in here.
             KeyboardClipboard.republish((try? TrayStore.shared.load()) ?? [])
+        case .clipboardAdd:
+            NotificationCenter.default.post(name: .addFromPasteboard, object: nil)
         case .keyboardSettings:
             NotificationCenter.default.post(name: .openKeyboardSettings, object: nil)
         case .drop:

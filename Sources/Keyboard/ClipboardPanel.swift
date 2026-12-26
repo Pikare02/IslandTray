@@ -7,6 +7,8 @@ final class ClipboardPanel: UIView {
     var onClose: (() -> Void)?
     /// Brings Island Tray forward: only the app can hand its board over again and sync with iCloud.
     var onSync: (() -> Void)?
+    /// Brings Island Tray forward to put what the phone has copied on its board: a keyboard cannot write there.
+    var onAdd: (() -> Void)?
     /// Sounds, haptics and the repeating delete are the keyboard's own.
     weak var host: KeyHost?
 
@@ -21,7 +23,7 @@ final class ClipboardPanel: UIView {
     private let message = UILabel()
     private let status = UILabel()
     private let close = ClipboardPanel.barButton(closeKey)
-    /// Types what the phone itself has copied, which is not on Island Tray's board until it is added there.
+    /// Adds what the phone itself has copied (text, a picture, a file) to Island Tray's board.
     private let paste = ClipboardPanel.barButton(pasteKey)
     private let sync = ClipboardPanel.barButton(syncKey)
     private let delete = ClipboardPanel.barButton(deleteKey)
@@ -68,17 +70,20 @@ final class ClipboardPanel: UIView {
             self?.host?.keyDown(Self.closeKey)
             self?.onSync?()
         }, for: .touchUpInside)
-        paste.accessibilityLabel = "붙여넣기"
+        paste.accessibilityLabel = "클립보드에 추가"
         paste.addAction(UIAction { [weak self] _ in
-            guard let self else { return }
-            self.host?.keyDown(Self.cardKey)
-            // Text only: a keyboard can type, not paste a picture.
-            if let text = UIPasteboard.general.string, !text.isEmpty {
-                self.onInsert?(text)
-            } else {
-                self.status.text = "붙여넣을 텍스트가 없습니다"
-            }
+            self?.host?.keyDown(Self.closeKey)
+            self?.onAdd?()
         }, for: .touchUpInside)
+        toast.textAlignment = .center
+        toast.textColor = .white
+        toast.font = .systemFont(ofSize: 20, weight: .semibold)
+        toast.numberOfLines = 0
+        toast.backgroundColor = UIColor(white: 0, alpha: 0.78)
+        toast.layer.cornerRadius = 16
+        toast.layer.cornerCurve = .continuous
+        toast.clipsToBounds = true
+        toast.alpha = 0
         erase.addAction(UIAction { [weak self] _ in
             guard let self, let i = self.erasing, self.cards.indices.contains(i) else { return }
             self.host?.keyDown(Self.cardKey)
@@ -86,9 +91,22 @@ final class ClipboardPanel: UIView {
             let at = self.scroll.contentOffset
             self.reload(fullAccess: true)
             self.scroll.contentOffset = at
-            self.status.text = "지웠습니다"
+            self.flash("지웠습니다")
         }, for: .touchUpInside)
-        [scroll, message, status, close, paste, sync, delete].forEach(addSubview)
+        [scroll, message, status, close, paste, sync, delete, toast].forEach(addSubview)
+    }
+
+    private let toast = UILabel()
+
+    /// A result, shown large over the cards for a moment and then gone.
+    private func flash(_ text: String) {
+        toast.text = text
+        let fit = toast.sizeThatFits(CGSize(width: bounds.width - 96, height: .greatestFiniteMagnitude))
+        toast.bounds.size = CGSize(width: fit.width + 48, height: fit.height + 32)
+        toast.center = CGPoint(x: scroll.frame.midX, y: scroll.frame.midY)
+        toast.layer.removeAllAnimations()
+        toast.alpha = 1
+        UIView.animate(withDuration: 0.35, delay: 1.3, options: .allowUserInteraction) { self.toast.alpha = 0 }
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -171,7 +189,7 @@ final class ClipboardPanel: UIView {
         if let text = card.text {
             onInsert?(text)
         } else {
-            status.text = KeyboardClipboard.copyToSystem(card) ? "복사했습니다 · 입력란에서 붙여넣기 하세요" : "복사하지 못했습니다"
+            flash(KeyboardClipboard.copyToSystem(card) ? "복사했습니다\n입력란에서 붙여넣기 하세요" : "복사하지 못했습니다")
         }
     }
 

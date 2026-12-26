@@ -144,6 +144,21 @@ struct TrayView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .openTray)) { _ in tab = "tray" }
         .onReceive(NotificationCenter.default.publisher(for: .openClipboard)) { _ in tab = "clipboard" }
+        .onReceive(NotificationCenter.default.publisher(for: .addFromPasteboard)) { _ in
+            tab = "clipboard"
+            Task {
+                // iOS hands the clipboard only to the app in front, and the link arrives a moment before that.
+                for _ in 0..<20 where UIApplication.shared.applicationState != .active {
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                // Nothing copied, or the paste was not allowed: said, not left to look like a button that did nothing.
+                let added = await AddToClipboardIntent.fromPasteboard()?.added ?? 0
+                await model.refresh()
+                model.banner = added > 0 ? nil : L.s("clipboard.nothingToAdd")
+                KeyboardClipboard.republish((try? TrayStore.shared.load()) ?? [])
+                await model.syncCloud()
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .openKeyboardSettings)) { _ in showsKeyboardSettings = true }
         .sheet(isPresented: $showsKeyboardSettings) {
             SetupGuideView(model: model, path: ["keyboard"], close: { showsKeyboardSettings = false })

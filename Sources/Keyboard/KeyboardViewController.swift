@@ -221,6 +221,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         clipboard.onClose = { [weak self] in self?.clipboard.isHidden = true; self?.setExpanded(false) }
         clipboard.host = self
         clipboard.onSync = { [weak self] in self?.openApp() }
+        clipboard.onAdd = { [weak self] in self?.openApp("clipboard-add") }
         view.addSubview(clipboard)
         bar.onPick = { [weak self] text in
             guard let self else { return }
