@@ -8,6 +8,15 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.28] — 2026-12-27
+
+### Changed
+- One-handed keyboard: the switch is now the ^_^ key flicked left or right,
+  in every layout, instead of the clipboard key. ( and ) leave the ^_^ key
+  for the #123 page.
+- A flick towards the keyboard's edge, where a bubble has no room, shows what
+  it picked on the key itself.
+
 ## [1.13.27] — 2026-12-26
 
 ### Added
