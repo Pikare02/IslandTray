@@ -8,6 +8,23 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.22] — 2026-12-26
+
+### Added
+- 휙 한글 keyboard: a two-set (두벌식) layout like the stock Korean keyboard,
+  with its number and symbol pages. Hold 한글 or the ^_^ key to switch to it,
+  and hold ^_^ again to come back; the layout last used is remembered.
+  Flicking a key up types its shifted letter (or, on the number page, the
+  symbol in its place on the #+= page).
+- Caps Lock on the two-set and English layouts: tap Shift twice, or hold it.
+- Keyboard settings: switches for the vowel flicks on ㅣ ㅡ, consonant flicks,
+  making tense consonants from the bottom-left key only, the flick-up shift,
+  and both ways into Caps Lock — and a field to try the keyboard in.
+
+### Changed
+- On the 천지인 layout the brackets ( ) are now the left and right flicks of
+  the ㆍ key, with ~ below it.
+
 ## [1.13.21] — 2026-12-25
 
 ### Security
