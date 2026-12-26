@@ -265,7 +265,14 @@
 "keyboard.settings.title" = "Korean Flick Input";
 "keyboard.settings.enable" = "Korean Flick Keyboard";
 "clipboard.settings.png" = "Keep photos as PNG";
+"keyboard.settings.tryIt" = "Try typing here";
 "keyboard.settings.autoSpace" = "Space after a picked word";
+"keyboard.settings.vowelFlick" = "Flick ㅣ ㅡ for vowels";
+"keyboard.settings.consonantFlick" = "Flick consonants";
+"keyboard.settings.tenseButton" = "Tense consonants from the bottom-left key only";
+"keyboard.settings.shiftFlick" = "Two-set: flick up for the shifted letter";
+"keyboard.settings.capsLock" = "Double-tap Shift for Caps Lock";
+"keyboard.settings.capsLockHold" = "Hold Shift for Caps Lock";
 "keyboard.settings.haptic" = "Haptic strength";
 "keyboard.settings.sound" = "Key sound volume";
 "keyboard.settings.forget.all" = "Clear all typing history";

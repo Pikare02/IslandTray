@@ -34,6 +34,16 @@ enum KeyboardClipboard {
         var haptic = 3, sound = 3
         /// Each goes up when the user asks the keyboard to forget that kind of thing it learned.
         var forgetWords = 0, forgetHanja = 0
+        /// Cheonjiin: whether ㅣ ㅡ flick out the finished vowels, and whether consonant keys flick at all.
+        var vowelFlick = true, consonantFlick = true
+        /// With consonant flicks on: no downward flick, and the bottom-left key only makes the tense consonant.
+        var tenseButton = false
+        /// 두벌식: whether a key flicked up types what shift would make of it.
+        var shiftFlick = true
+        /// Whether shift tapped twice locks (두벌식 and the English layout).
+        var capsLock = true
+        /// Whether holding shift locks it.
+        var capsLockHold = true
 
         init(_ bytes: Data? = nil) {
             guard let bytes = bytes.map(Array.init), bytes.count >= 3 else { return }
@@ -41,9 +51,14 @@ enum KeyboardClipboard {
             haptic = min(Int(bytes[1]), 4)
             sound = min(Int(bytes[2]), 4)
             if bytes.count > 4 { forgetWords = Int(bytes[3]); forgetHanja = Int(bytes[4]) }
+            // Bits set mean "changed from the default", so a list written before these existed reads the same.
+            if bytes.count > 5 { vowelFlick = bytes[5] & 1 == 0; consonantFlick = bytes[5] & 2 == 0; tenseButton = bytes[5] & 4 != 0; shiftFlick = bytes[5] & 8 == 0; capsLock = bytes[5] & 16 == 0; capsLockHold = bytes[5] & 32 == 0 }
         }
 
-        var bytes: Data { Data([spacesAfterPick ? 1 : 0, UInt8(haptic), UInt8(sound), UInt8(forgetWords % 256), UInt8(forgetHanja % 256)]) }
+        var bytes: Data {
+            Data([spacesAfterPick ? 1 : 0, UInt8(haptic), UInt8(sound), UInt8(forgetWords % 256), UInt8(forgetHanja % 256),
+                  (vowelFlick ? 0 : 1) | (consonantFlick ? 0 : 2) | (tenseButton ? 4 : 0) | (shiftFlick ? 0 : 8) | (capsLock ? 0 : 16) | (capsLockHold ? 0 : 32)])
+        }
     }
 
     /// What the app last said, as the keyboard reads it. Kept in the

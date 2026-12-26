@@ -24,6 +24,25 @@ final class HangulComposerTests: XCTestCase {
         c.cycleLast(); XCTAssertEqual(c.text, "닭")
         c.deleteLast(); XCTAssertEqual(c.text, "달")
         c.input("ㅏ"); XCTAssertEqual(c.text, "다라")
-        XCTAssertFalse(c.canCycle)
+        XCTAssertFalse(c.canCycle())
+    }
+
+    func testTwoSetJoinsOnlyStandardCompounds() {
+        for (keys, want) in [("ㅇㅗㅏ", "와"), ("ㅇㅜㅔ", "웨"), ("ㅇㅡㅣ", "의"), ("ㅇㅏㅣ", "아ㅣ"), ("ㅇㅠㅣ", "유ㅣ"),
+                             ("ㄲㅏㄱㄱ", "깍ㄱ"), ("ㄷㅏㄹㄱㅏ", "달가"), ("ㅇㅣㅆㅇㅓ", "있어")] {
+            XCTAssertEqual(HangulComposer.render(Array(keys), twoSet: true), want, keys)
+        }
+    }
+
+    func testTenseOnlyButtonSkipsTheAspirate() {
+        var c = HangulComposer()
+        c.input("ㄱ")
+        c.cycleLast(tenseOnly: true); XCTAssertEqual(c.text, "ㄲ")
+        c.cycleLast(tenseOnly: true); XCTAssertEqual(c.text, "ㄱ")
+        c.reset(); c.input("ㅋ")
+        c.cycleLast(tenseOnly: true); XCTAssertEqual(c.text, "ㄲ")
+        c.reset(); c.input("ㄴ")
+        XCTAssertFalse(c.canCycle(tenseOnly: true))
+        XCTAssertTrue(c.canCycle())
     }
 }

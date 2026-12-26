@@ -265,7 +265,14 @@
 "keyboard.settings.title" = "한국어 플릭 입력";
 "keyboard.settings.enable" = "한국어 플릭 키보드";
 "clipboard.settings.png" = "사진을 PNG로 저장·복사";
+"keyboard.settings.tryIt" = "여기에 입력해 보기";
 "keyboard.settings.autoSpace" = "후보를 고른 뒤 자동 띄어쓰기";
+"keyboard.settings.vowelFlick" = "ㅣ ㅡ 플릭으로 모음 입력";
+"keyboard.settings.consonantFlick" = "자음 플릭";
+"keyboard.settings.tenseButton" = "된소리는 왼쪽 아래 버튼으로만";
+"keyboard.settings.shiftFlick" = "두벌식: 위로 플릭해 쌍자음 입력";
+"keyboard.settings.capsLock" = "Shift 두 번 탭으로 Caps Lock";
+"keyboard.settings.capsLockHold" = "Shift 길게 눌러 Caps Lock";
 "keyboard.settings.haptic" = "햅틱 세기";
 "keyboard.settings.sound" = "키 소리 크기";
 "keyboard.settings.forget.all" = "입력 이력 전체 지우기";

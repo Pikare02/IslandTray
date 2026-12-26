@@ -115,8 +115,12 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
                                     "(>_<)", "(-_-)", "m(_ _)m", "(・∀・)", "(´・ω・`)", "＼(^o^)／", "orz"]
 
     private var composer = HangulComposer()
-    private var mode = Mode.hangul
+    /// The Korean layout last used comes back: 천지인 or 두벌식.
+    private var mode: Mode = UserDefaults.standard.bool(forKey: "twoSet") ? .dubeol : .hangul
     private var shifted = false
+    /// Shift tapped twice: stays on until shift is tapped again.
+    private var capsLock = false
+    private var shiftTime: TimeInterval = 0
     private let bar = CandidateBar()
     private let grid = CandidateGrid()
     private let expandButton = UIButton(type: .system)
@@ -153,6 +157,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     /// front, and at each pick -- a keyboard left on screen while they changed is not shown again.
     private var settings = KeyboardClipboard.Settings() {
         didSet {
+            if isViewLoaded, settings.bytes.last != oldValue.bytes.last { buildKeys() }   // the flick switches
             // The app cannot reach the keyboard's files, so it asks by counting up.
             // Each app has a keyboard process of its own, and each holds the history in memory. The
             // first to see the count erases the files; the others must drop their copy too, or the
@@ -257,6 +262,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         heightConstraint = view.heightAnchor.constraint(equalToConstant: 245)
         heightConstraint.priority = .init(999)
         heightConstraint.isActive = true
+        composer.twoSet = mode.isTwoSet
         buildKeys()
     }
 
@@ -275,7 +281,8 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         let land = isLandscape
         // The system already pads ~17pt above this view, so 36 lands the keys where stock puts them.
         let barH: CGFloat = 36
-        let gapX: CGFloat = 6, gapY: CGFloat = land ? 5 : 7, bottom: CGFloat = 0
+        let rows = mode.isTwoSet
+        let gapX: CGFloat = 6, gapY: CGFloat = rows ? (land ? 6 : 11) : (land ? 5 : 7), bottom: CGFloat = 0
         let left = view.safeAreaInsets.left + 8, right = view.safeAreaInsets.right + 8
         let w = (view.bounds.width - left - right - 4 * gapX) / 5
         let h = (view.bounds.height - barH - bottom - 3 * gapY) / 4
@@ -287,18 +294,33 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         view.bringSubviewToFront(grid)
         view.bringSubviewToFront(expandButton)
         KeyView.gap = CGSize(width: gapX, height: gapY)
+        // Row layouts: ten units across, each key inset by half a gap, as stock lays 두벌식 out.
+        let unit = (view.bounds.width - view.safeAreaInsets.left - view.safeAreaInsets.right) / 10
         for kv in keyViews {
             let s = kv.spec
-            kv.frame = CGRect(x: left + CGFloat(s.col) * (w + gapX),
-                              y: barH + CGFloat(s.row) * (h + gapY),
-                              width: w,
-                              height: h * CGFloat(s.rowSpan) + gapY * CGFloat(s.rowSpan - 1))
+            let y = barH + CGFloat(s.row) * (h + gapY)
+            if s.w > 0 {
+                kv.frame = CGRect(x: view.safeAreaInsets.left + s.x * unit + gapX / 2, y: y, width: s.w * unit - gapX, height: h)
+            } else {
+                kv.frame = CGRect(x: left + CGFloat(s.col) * (w + gapX), y: y, width: w,
+                                  height: h * CGFloat(s.rowSpan) + gapY * CGFloat(s.rowSpan - 1))
+            }
+        }
+        // A touch in a gap goes to the nearer key, and one beside a short row to the key at its end.
+        for kv in keyViews where kv.spec.w > 0 {
+            let row = keyViews.filter { $0.spec.row == kv.spec.row }
+            let before = row.filter { $0.frame.maxX <= kv.frame.minX }.map(\.frame.maxX).max()
+            let after = row.filter { $0.frame.minX >= kv.frame.maxX }.map(\.frame.minX).min()
+            kv.touchOutset = UIEdgeInsets(top: kv.spec.row == 0 ? 0 : gapY / 2,
+                                          left: before.map { (kv.frame.minX - $0) / 2 } ?? kv.frame.minX,
+                                          bottom: gapY / 2,
+                                          right: after.map { ($0 - kv.frame.maxX) / 2 } ?? view.bounds.width - kv.frame.maxX)
         }
     }
 
     private func buildKeys() {
         keyViews.forEach { $0.removeFromSuperview() }
-        keyViews = Layout.keys(for: mode, shifted: shifted).map { spec in
+        keyViews = Layout.keys(for: mode, shifted: shifted, settings: settings).map { spec in
             var selected = false
             if case let .mode(m) = spec.kind { selected = m == mode }
             let kv = KeyView(spec: spec, isSelected: selected)
@@ -306,14 +328,40 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
             view.addSubview(kv)
             return kv
         }
+        applyShift()
         updateReturnKey()
         updateArrowKey()
         view.setNeedsLayout()
     }
 
+    /// The bottom-left key only makes the tense consonant: the aspirate is a flick away.
+    private var tenseOnly: Bool { settings.consonantFlick && settings.tenseButton }
+
+    private func setMode(_ m: Mode) {
+        commit()
+        mode = m
+        shifted = false
+        capsLock = false
+        composer.twoSet = m.isTwoSet
+        UserDefaults.standard.set(m.isTwoSet, forKey: "twoSet")
+        buildKeys()
+    }
+
+    /// 두벌식 shift relabels the keys in place: rebuilding them would cancel a key still held by the other thumb.
+    private func showShift() {
+        if mode.isTwoSet { applyShift() } else { buildKeys() }
+    }
+
+    private func applyShift() {
+        for kv in keyViews {
+            if case .shift = kv.spec.kind { kv.setSymbol(capsLock ? "capslock.fill" : shifted ? "shift.fill" : "shift") }
+            if mode == .dubeol, let tense = Layout.twoSetShift[kv.spec.label] { kv.setLabel(shifted ? tense : kv.spec.label) }
+        }
+    }
+
     /// The face-mark key reads 거센소리/된소리 (the cycle order) while there is a consonant it can cycle.
     private func updateArrowKey() {
-        let caption = mode == .hangul && composer.canCycle ? "거센소리\n된소리" : nil
+        let caption = mode == .hangul && composer.canCycle(tenseOnly: tenseOnly) ? (tenseOnly ? "된소리" : "거센소리\n된소리") : nil
         keyViews.first { if case .arrow = $0.spec.kind { return true } else { return false } }?.setCaption(caption)
     }
 
@@ -377,7 +425,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     }
 
     private func type(_ s: String) {
-        if mode == .hangul, s.count == 1, let c = s.first, HangulComposer.isJamo(c) {
+        if mode == .hangul || mode == .dubeol, s.count == 1, let c = s.first, HangulComposer.isJamo(c) {
             compose { $0.input(c) }
         } else {
             commit()
@@ -572,13 +620,14 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
 
     /// Shift applies to one character.
     private func unshift() {
-        if shifted { shifted = false; buildKeys() }
+        if shifted, !capsLock { shifted = false; showShift() }
     }
 
     // MARK: KeyHost
 
     func keyDown(_ spec: KeySpec) {
         feedback(for: spec)
+        heldFired = false
         if case .backspace = spec.kind {
             backspace()
             repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: false) { [weak self] _ in
@@ -586,17 +635,30 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
             }
         } else if case .clipboard = spec.kind {
             // Held: straight to the app's clipboard board. A tap shows the cards here.
-            repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
-                guard let self else { return }
-                self.openedApp = true
-                self.feedback(for: spec)
-                self.openApp()
-            }
+            held(spec) { $0.openApp() }
+        } else if case .shift = spec.kind, settings.capsLockHold {
+            // Held: locked, until shift is tapped again.
+            held(spec) { $0.capsLock = true; $0.shifted = true; $0.showShift() }
+        } else if case .arrow = spec.kind {
+            // Held: the other Korean layout.
+            held(spec) { $0.setMode($0.mode.isTwoSet ? .hangul : .dubeol); $0.showCompletions() }
+        } else if case .mode(.hangul) = spec.kind {
+            // Held: 두벌식. A tap is 천지인.
+            held(spec) { $0.setMode(.dubeol); $0.showCompletions() }
         }
     }
 
-    /// Set once a held clipboard key has opened the app, so lifting the finger does not also show the cards.
-    private var openedApp = false
+    private func held(_ spec: KeySpec, _ action: @escaping (KeyboardViewController) -> Void) {
+        repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
+            guard let self else { return }
+            self.heldFired = true
+            self.feedback(for: spec)
+            action(self)
+        }
+    }
+
+    /// Set once a held key has done its long-press action, so lifting the finger does not also do its tap.
+    private var heldFired = false
 
     /// Keyboards have no `UIApplication.shared`; the one up the responder chain opens the URL.
     /// Back from the app, or shown again: the open clipboard screen shows what the app has handed over since.
@@ -661,7 +723,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
 
     func keyUp(_ spec: KeySpec, flick: Dir?) {
         keyCancelled(spec)
-        if openedApp { openedApp = false; return }
+        if heldFired { heldFired = false; return }
         // Flicked up: the keyboard's settings, which live in the app.
         if case .clipboard = spec.kind, flick == .north { return openApp("keyboard-settings") }
         var keepBar = false
@@ -681,7 +743,12 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         }
         switch spec.kind {
         case let .text(taps, cycles):
-            guard cycles, taps.count > 1 else { multiTap = nil; type(taps[0]); unshift(); return }
+            guard cycles, taps.count > 1 else {
+                multiTap = nil
+                type(mode == .dubeol && shifted ? Layout.twoSetShift[taps[0]] ?? taps[0] : taps[0])
+                unshift()
+                return
+            }
             let now = CACurrentMediaTime()
             var index = 0
             if let m = multiTap, m.label == spec.label, now - m.time < 1 {
@@ -695,8 +762,8 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         case .arrow:
             multiTap = nil
             sync()
-            if composer.canCycle {
-                compose { $0.cycleLast() }
+            if mode == .hangul, composer.canCycle(tenseOnly: tenseOnly) {   // 두벌식 has every consonant on a key
+                compose { $0.cycleLast(tenseOnly: self.tenseOnly) }
             } else {
                 showCandidates(Self.emoticons)
                 keepBar = true
@@ -718,11 +785,21 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
             showCandidates([])
             keepBar = true
         case .shift:
-            shifted.toggle()
-            buildKeys()
+            // Stock: a second tap right after the first locks it; a tap while locked lets go.
+            let now = CACurrentMediaTime()
+            if capsLock {
+                capsLock = false
+                shifted = false
+            } else if shifted, settings.capsLock, now - shiftTime < 0.4 {
+                capsLock = true
+            } else {
+                shifted.toggle()
+            }
+            shiftTime = now
+            showShift()
         case let .mode(m):
             commit()
-            if m != mode { mode = m; shifted = false; buildKeys() }
+            if m != mode { setMode(m) }
         }
     }
 }

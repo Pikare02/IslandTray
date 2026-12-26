@@ -77,6 +77,12 @@ extension KeyboardClipboard {
             settings.spacesAfterPick = TraySettings().keyboardSpacesAfterPick
             settings.haptic = TraySettings().keyboardHapticLevel
             settings.sound = TraySettings().keyboardSoundLevel
+            settings.vowelFlick = TraySettings.store.object(forKey: "keyboardVowelFlick") as? Bool ?? true
+            settings.consonantFlick = TraySettings.store.object(forKey: "keyboardConsonantFlick") as? Bool ?? true
+            settings.tenseButton = TraySettings.store.bool(forKey: "keyboardTenseButton")
+            settings.shiftFlick = TraySettings.store.object(forKey: "keyboardShiftFlick") as? Bool ?? true
+            settings.capsLock = TraySettings.store.object(forKey: "keyboardCapsLock") as? Bool ?? true
+            settings.capsLockHold = TraySettings.store.object(forKey: "keyboardCapsLockHold") as? Bool ?? true
             settings.forgetWords = TraySettings.store.integer(forKey: "keyboardForgetWords")
             settings.forgetHanja = TraySettings.store.integer(forKey: "keyboardForgetHanja")
             entries.append([settingsType: settings.bytes])

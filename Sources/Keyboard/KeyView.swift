@@ -64,7 +64,7 @@ final class KeyView: UIView {
             let text = NSMutableAttributedString(string: spec.label + "\n", attributes: [.font: UIFont.systemFont(ofSize: 22)])
             text.append(NSAttributedString(string: sub, attributes: [.font: UIFont.systemFont(ofSize: 11), .kern: 1]))
             label.attributedText = text
-        } else if spec.label.first?.isASCII == true, !spec.isFunction {
+        } else if spec.label.first?.isASCII == true, !spec.isFunction, spec.w == 0 || spec.label.count > 1 {
             // Latin and symbol keys are lighter and spaced out, as in the stock layout.
             label.attributedText = Self.latinLabel(spec.label)
         }
@@ -98,6 +98,16 @@ final class KeyView: UIView {
         face.append(NSAttributedString(string: "_", attributes: [.font: UIFont.systemFont(ofSize: 20, weight: .bold), .kern: -6.5, .baselineOffset: 3]))
         face.append(NSAttributedString(string: "^", attributes: [.font: UIFont.systemFont(ofSize: 22, weight: .medium)]))
         return face
+    }
+
+    /// 두벌식 shift: the same key, showing what it types now.
+    func setLabel(_ text: String) { label.text = text }
+
+    /// How far touches count beyond the key's edge, so the gaps between narrow keys are not dead.
+    var touchOutset = UIEdgeInsets.zero
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        bounds.inset(by: UIEdgeInsets(top: -touchOutset.top, left: -touchOutset.left, bottom: -touchOutset.bottom, right: -touchOutset.right)).contains(point)
     }
 
     func setSymbol(_ name: String?) {
@@ -181,6 +191,8 @@ final class KeyView: UIView {
         }
         // A flick that starts before the hold fires stays a quick flick (single bubble).
         if new != nil, !showAll { holdTimer?.invalidate() }
+        // A flick under way is not a hold: the key's long-press action must not fire mid-flick.
+        if new != nil, dir == nil { host?.keyCancelled(spec) }
         if new != dir { dir = new; updatePetals() }
     }
 
@@ -193,6 +205,15 @@ final class KeyView: UIView {
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         finish()
         host?.keyCancelled(spec)
+    }
+
+    /// A long press can swap the whole layout under the finger: take the petals along.
+    override func willMove(toSuperview newSuperview: UIView?) {
+        super.willMove(toSuperview: newSuperview)
+        guard newSuperview == nil else { return }
+        holdTimer?.invalidate()
+        petals.forEach { $0.removeFromSuperview() }
+        petals = []
     }
 
     private func finish() {

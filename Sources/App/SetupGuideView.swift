@@ -588,6 +588,13 @@ struct KeyboardSettingsSection: View {
     @AppStorage("keyboardSpacesAfterPick", store: TraySettings.store) private var keyboardSpacesAfterPick = true
     @AppStorage("keyboardHapticLevel", store: TraySettings.store) private var hapticLevel = 3
     @AppStorage("keyboardSoundLevel", store: TraySettings.store) private var soundLevel = 3
+    @AppStorage("keyboardVowelFlick", store: TraySettings.store) private var vowelFlick = true
+    @AppStorage("keyboardConsonantFlick", store: TraySettings.store) private var consonantFlick = true
+    @AppStorage("keyboardTenseButton", store: TraySettings.store) private var tenseButton = false
+    @AppStorage("keyboardShiftFlick", store: TraySettings.store) private var shiftFlick = true
+    @AppStorage("keyboardCapsLock", store: TraySettings.store) private var capsLock = true
+    @AppStorage("keyboardCapsLockHold", store: TraySettings.store) private var capsLockHold = true
+    @State private var tryText = ""
     @AppStorage("keyboardClipboardLastWrite", store: TraySettings.store) private var lastWrite = "–"
 
     var body: some View {
@@ -598,8 +605,25 @@ struct KeyboardSettingsSection: View {
                     if on { KeyboardClipboard.publish((try? TrayStore.shared.load()) ?? []) } else { KeyboardClipboard.unpublish() }
                 }
             if flickKeyboardEnabled {
+                // Somewhere to try the switches below without leaving the screen.
+                TextField(L.s("keyboard.settings.tryIt"), text: $tryText, axis: .vertical)
+                    .lineLimit(1...4)
                 Toggle(L.s("keyboard.settings.autoSpace"), isOn: $keyboardSpacesAfterPick)
                     .onChange(of: keyboardSpacesAfterPick) { _, _ in KeyboardClipboard.publishSettings() }
+                Toggle(L.s("keyboard.settings.vowelFlick"), isOn: $vowelFlick)
+                    .onChange(of: vowelFlick) { _, _ in KeyboardClipboard.publishSettings() }
+                Toggle(L.s("keyboard.settings.consonantFlick"), isOn: $consonantFlick)
+                    .onChange(of: consonantFlick) { _, _ in KeyboardClipboard.publishSettings() }
+                if consonantFlick {
+                    Toggle(L.s("keyboard.settings.tenseButton"), isOn: $tenseButton)
+                        .onChange(of: tenseButton) { _, _ in KeyboardClipboard.publishSettings() }
+                }
+                Toggle(L.s("keyboard.settings.shiftFlick"), isOn: $shiftFlick)
+                    .onChange(of: shiftFlick) { _, _ in KeyboardClipboard.publishSettings() }
+                Toggle(L.s("keyboard.settings.capsLock"), isOn: $capsLock)
+                    .onChange(of: capsLock) { _, _ in KeyboardClipboard.publishSettings() }
+                Toggle(L.s("keyboard.settings.capsLockHold"), isOn: $capsLockHold)
+                    .onChange(of: capsLockHold) { _, _ in KeyboardClipboard.publishSettings() }
                 level(L.s("keyboard.settings.haptic"), $hapticLevel)
                 level(L.s("keyboard.settings.sound"), $soundLevel)
                 ForEach(["all", "words", "hanja"], id: \.self) { ForgetButton(kind: $0) }

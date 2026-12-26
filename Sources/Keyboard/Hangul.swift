@@ -28,14 +28,22 @@ struct HangulComposer {
         "ㅗㅏ": "ㅘ", "ㅗㅐ": "ㅙ", "ㅜㅓ": "ㅝ", "ㅜㅔ": "ㅞ",
     ]
 
+    /// 두벌식 joins only the standard compounds: cheonjiin's stroke rules would turn ㅏㅣ into ㅐ.
+    private static let twoSetCombos = combos.filter { ["ㅗㅏ", "ㅗㅐ", "ㅗㅣ", "ㅜㅓ", "ㅜㅔ", "ㅜㅣ", "ㅡㅣ"].contains($0.key) }
+
     private static let cycles = ["ㄱㅋㄲ", "ㄷㅌㄸ", "ㅂㅍㅃ", "ㅈㅊㅉ", "ㅅㅎㅆ", "ㄴㄹ", "ㅇㅁ"].map(Array.init)
 
     private(set) var keys: [Character] = []
+    var twoSet = false
 
     var isEmpty: Bool { keys.isEmpty }
-    var text: String { Self.render(keys) }
-    /// True when the last pressed key is a consonant the arrow key can cycle.
-    var canCycle: Bool { keys.last.map(Self.consonants.contains) ?? false }
+    var text: String { Self.render(keys, twoSet: twoSet) }
+    /// True when the last pressed key is a consonant the arrow key can cycle
+    /// (`tenseOnly`: one that has a tense form).
+    func canCycle(tenseOnly: Bool = false) -> Bool {
+        guard let last = keys.last, let group = Self.cycles.first(where: { $0.contains(last) }) else { return false }
+        return !tenseOnly || group.count > 2
+    }
 
     static func isJamo(_ c: Character) -> Bool { consonants.contains(c) || vowels.contains(c) }
 
@@ -43,13 +51,14 @@ struct HangulComposer {
     mutating func deleteLast() { if !keys.isEmpty { keys.removeLast() } }
     mutating func reset() { keys.removeAll() }
 
-    /// ㄱ -> ㅋ -> ㄲ -> ㄱ on the last consonant.
-    mutating func cycleLast() {
-        guard let last = keys.last, let group = Self.cycles.first(where: { $0.contains(last) }) else { return }
-        keys[keys.count - 1] = group[(group.firstIndex(of: last)! + 1) % group.count]
+    /// ㄱ -> ㅋ -> ㄲ -> ㄱ on the last consonant. `tenseOnly`: ㄱ or ㅋ -> ㄲ -> ㄱ.
+    mutating func cycleLast(tenseOnly: Bool = false) {
+        guard canCycle(tenseOnly: tenseOnly), let last = keys.last, let group = Self.cycles.first(where: { $0.contains(last) }) else { return }
+        keys[keys.count - 1] = tenseOnly ? (last == group[2] ? group[0] : group[2]) : group[(group.firstIndex(of: last)! + 1) % group.count]
     }
 
-    static func render(_ keys: [Character]) -> String {
+    static func render(_ keys: [Character], twoSet: Bool = false) -> String {
+        let combos = twoSet ? twoSetCombos : Self.combos
         var out = ""
         var c: Character?, v: Character?, f: [Character] = []
 

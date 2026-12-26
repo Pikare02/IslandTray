@@ -265,7 +265,14 @@
 "keyboard.settings.title" = "韓国語フリック入力";
 "keyboard.settings.enable" = "韓国語フリックキーボード";
 "clipboard.settings.png" = "写真を PNG で保存・コピー";
+"keyboard.settings.tryIt" = "ここで試し打ち";
 "keyboard.settings.autoSpace" = "候補を選んだあとにスペースを入れる";
+"keyboard.settings.vowelFlick" = "ㅣ ㅡ のフリックで母音を入力";
+"keyboard.settings.consonantFlick" = "子音のフリック";
+"keyboard.settings.tenseButton" = "濃音は左下のボタンだけで入力";
+"keyboard.settings.shiftFlick" = "2ボル式：上フリックで濃音を入力";
+"keyboard.settings.capsLock" = "Shiftを2回タップでCaps Lock";
+"keyboard.settings.capsLockHold" = "Shiftを長押しでCaps Lock";
 "keyboard.settings.haptic" = "触覚の強さ";
 "keyboard.settings.sound" = "キー音の大きさ";
 "keyboard.settings.forget.all" = "入力履歴をすべて消去";

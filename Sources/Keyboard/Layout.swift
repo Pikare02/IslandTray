@@ -1,6 +1,12 @@
 import Foundation
 
-enum Mode { case hangul, english, number }
+enum Mode {
+    case hangul, english, number
+    /// 두벌식 and its two symbol pages, laid out in rows like the stock keyboard.
+    case dubeol, dubeolNumber, dubeolSymbol
+
+    var isTwoSet: Bool { self == .dubeol || self == .dubeolNumber || self == .dubeolSymbol }
+}
 enum Dir { case east, west, south, north }
 
 enum KeyKind {
@@ -18,10 +24,56 @@ struct KeySpec {
     var flicks: [Dir: String] = [:]
     var isFunction = false
     var col = 0, row = 0, rowSpan = 1
+    /// Row layouts (두벌식): left edge and width in tenths of the keyboard's width. `w == 0` means the 5-column grid.
+    var x: CGFloat = 0, w: CGFloat = 0
 }
 
 enum Layout {
-    static func keys(for mode: Mode, shifted: Bool = false) -> [KeySpec] {
+    /// What shift turns a 두벌식 key into.
+    static let twoSetShift = ["ㅂ": "ㅃ", "ㅈ": "ㅉ", "ㄷ": "ㄸ", "ㄱ": "ㄲ", "ㅅ": "ㅆ", "ㅐ": "ㅒ", "ㅔ": "ㅖ"]
+
+    /// The stock 두벌식 keyboard, with the clipboard and face-mark keys where its emoji key is.
+    private static func rows(_ mode: Mode, _ settings: KeyboardClipboard.Settings) -> [KeySpec] {
+        func letters(_ s: String, row: Int, x: CGFloat, w: CGFloat = 1) -> [KeySpec] {
+            s.enumerated().map { i, c in
+                KeySpec(label: String(c), kind: .text(taps: [String(c)], cycles: false), row: row, x: x + CGFloat(i) * w, w: w)
+            }
+        }
+        func function(_ label: String = "", _ symbol: String? = nil, _ kind: KeyKind, row: Int, x: CGFloat, w: CGFloat) -> KeySpec {
+            KeySpec(label: label, symbol: symbol, kind: kind, isFunction: true, row: row, x: x, w: w)
+        }
+        let punctuation = letters(".,?!'", row: 2, x: 1.5, w: 1.4)
+        var keys: [KeySpec]
+        switch mode {
+        case .dubeolNumber:
+            keys = letters("1234567890", row: 0, x: 0) + letters("-/:;()₩&@\"", row: 1, x: 0) + punctuation
+                + [function("#+=", nil, .mode(.dubeolSymbol), row: 2, x: 0, w: 1.3)]
+            // Flicked up, a key types the one in its place on the #+= page.
+            for (i, symbol) in "[]{}#%^*+=_\\|~<>$£¥•".enumerated() where settings.shiftFlick { keys[i].flicks = [.north: String(symbol)] }
+        case .dubeolSymbol:
+            keys = letters("[]{}#%^*+=", row: 0, x: 0) + letters("_\\|~<>$£¥•", row: 1, x: 0) + punctuation
+                + [function("123", nil, .mode(.dubeolNumber), row: 2, x: 0, w: 1.3)]
+        default:
+            keys = letters("ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ", row: 0, x: 0) + letters("ㅁㄴㅇㄹㅎㅗㅓㅏㅣ", row: 1, x: 0.5)
+                + letters("ㅋㅌㅊㅍㅠㅜㅡ", row: 2, x: 1.5) + [function("", "shift", .shift, row: 2, x: 0, w: 1.3)]
+            // Flicked up, a key types what shift would make of it.
+            for i in keys.indices where settings.shiftFlick { if let tense = twoSetShift[keys[i].label] { keys[i].flicks = [.north: tense] } }
+        }
+        var clipboard = function("", "clipboard", .clipboard, row: 3, x: 1.25, w: 1.25)
+        clipboard.flicks = [.north: "gearshape"]
+        return keys + [
+            function("", "delete.backward", .backspace, row: 2, x: 8.7, w: 1.3),
+            mode == .dubeol ? function("123", nil, .mode(.dubeolNumber), row: 3, x: 0, w: 1.25)
+                : function("한글", nil, .mode(.dubeol), row: 3, x: 0, w: 1.25),
+            clipboard,
+            KeySpec(label: "^_^", kind: .arrow, flicks: [.north: "漢字"], row: 3, x: 2.5, w: 1.25),
+            function("스페이스", nil, .space, row: 3, x: 3.75, w: 3.75),
+            function("", "return", .enter, row: 3, x: 7.5, w: 2.5),
+        ]
+    }
+
+    static func keys(for mode: Mode, shifted: Bool = false, settings: KeyboardClipboard.Settings = .init()) -> [KeySpec] {
+        if mode.isTwoSet { return rows(mode, settings) }
         let side: [KeySpec] = [
             KeySpec(label: "#123", kind: .mode(.number), isFunction: true, col: 0, row: 0),
             KeySpec(label: "ABC", kind: .mode(.english), isFunction: true, col: 0, row: 1),
@@ -31,16 +83,19 @@ enum Layout {
             KeySpec(symbol: "return", kind: .enter, isFunction: true, col: 4, row: 2, rowSpan: 2),
             KeySpec(label: "띄어쓰기", kind: .space, isFunction: true, col: 4, row: 1),
         ]
-        // Same key in every mode, labelled like the Japanese flick keyboard's face-mark key: cycles the last consonant, else emoticons; flicks ) ( and hanja.
-        let arrow = KeySpec(label: "^_^", kind: .arrow, flicks: [.east: ")", .west: "(", .north: "漢字"])
+        // Same key in every mode, labelled like the Japanese flick keyboard's face-mark key: cycles the last consonant,
+        // else emoticons; flicks hanja, and ) ( where the ㆍ key is not there to do it.
+        let arrow = KeySpec(label: "^_^", kind: .arrow,
+                            flicks: mode == .hangul ? [.north: "漢字"] : [.east: ")", .west: "(", .north: "漢字"])
         let punctuation = flickKey(",.?!", [",", ".", "?", "!"])
         var center: [KeySpec]
         switch mode {
-        case .hangul:
+        case .hangul, .dubeol, .dubeolNumber, .dubeolSymbol:   // the row layouts returned above
+            let consonant = { (group: String) in self.consonant(group, settings) }
             center = [
-                jamo("ㅣ", [.east: "ㅏ", .west: "ㅓ", .south: "ㅑ", .north: "ㅕ"]),
-                jamo("ㆍ", [.east: "~"]),
-                jamo("ㅡ", [.east: "ㅛ", .west: "ㅠ", .south: "ㅜ", .north: "ㅗ"]),
+                jamo("ㅣ", settings.vowelFlick ? [.east: "ㅏ", .west: "ㅓ", .south: "ㅑ", .north: "ㅕ"] : [:]),
+                jamo("ㆍ", [.west: "(", .east: ")", .south: "~"]),
+                jamo("ㅡ", settings.vowelFlick ? [.east: "ㅛ", .west: "ㅠ", .south: "ㅜ", .north: "ㅗ"] : [:]),
                 consonant("ㄱㅋㄲ"), consonant("ㄴㄹ"), consonant("ㄷㅌㄸ"),
                 consonant("ㅂㅍㅃ"), consonant("ㅅㅎㅆ"), consonant("ㅈㅊㅉ"),
                 arrow, consonant("ㅇㅁ"), punctuation,
@@ -71,10 +126,11 @@ enum Layout {
     }
 
     /// Tap or west = first consonant, east = second, south = third (the tense one).
-    private static func consonant(_ group: String) -> KeySpec {
+    /// No flicks at all with consonant flicks off; no south when the tense one is the bottom-left key's alone.
+    private static func consonant(_ group: String, _ settings: KeyboardClipboard.Settings) -> KeySpec {
         let g = group.map(String.init)
-        var flicks: [Dir: String] = [.east: g[1], .west: g[0]]
-        if g.count > 2 { flicks[.south] = g[2] }
+        var flicks: [Dir: String] = settings.consonantFlick ? [.east: g[1], .west: g[0]] : [:]
+        if g.count > 2, settings.consonantFlick, !settings.tenseButton { flicks[.south] = g[2] }
         return KeySpec(label: "\(g[0]) \(g[1])", kind: .text(taps: [g[0]], cycles: false), flicks: flicks)
     }
 
