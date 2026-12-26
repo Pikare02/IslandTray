@@ -8,6 +8,21 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.25] — 2026-12-26
+
+### Added
+- Keyboard, experimental and off by default: slide across the 두벌식 keys to
+  write a word (Settings → Keyboard). Words are matched by the shape of the
+  path against a short list of everyday words, the hanja dictionary's nouns
+  and words picked before; there is no frequency dictionary yet, so
+  neighbouring words can be confused. The other matches are in the bar.
+
+### Changed
+- 두벌식: the ^_^ key moved beside a narrower return key, and the space bar
+  is as wide as stock's again.
+- 천지인: ( and ) are back on the ^_^ key's left and right flicks; the ㆍ key
+  has no flicks. ~ is on the #123 page.
+
 ## [1.13.24] — 2026-12-26
 
 ### Added

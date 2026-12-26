@@ -14,8 +14,8 @@ configs:
 settings:
   base:
     # The one place the version is set; every Info.plist reads these.
-    MARKETING_VERSION: "1.13.24"
-    CURRENT_PROJECT_VERSION: "57"
+    MARKETING_VERSION: "1.13.25"
+    CURRENT_PROJECT_VERSION: "58"
     SWIFT_VERSION: "6.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
@@ -156,6 +156,7 @@ targets:
       # The keyboard is an extension the tests cannot import; its composer is
       # pure Foundation, so it is compiled in.
       - path: Sources/Keyboard/Hangul.swift
+      - path: Sources/Keyboard/Swipe.swift
     settings:
       base:
         # Base GENERATE_INFOPLIST_FILE: NO assumes a checked-in Info.plist (see other
