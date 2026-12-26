@@ -647,7 +647,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
 
     /// 0: full width. 1: keys pushed to the left, for a left thumb. 2: to the right.
     /// The system's own one-handed switch (held globe key) only reaches Apple's keyboards, so this
-    /// one has its own: the clipboard key flicked left or right, and the arrow in the gap to go back.
+    /// one has its own: the ^_^ key flicked left or right, and the arrow in the gap to go back.
     private var oneHand = UserDefaults.standard.integer(forKey: "oneHand") {
         didSet {
             UserDefaults.standard.set(oneHand, forKey: "oneHand")
@@ -859,7 +859,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         // Flicked up: the keyboard's settings, which live in the app.
         if case .clipboard = spec.kind, flick == .north { return openApp("keyboard-settings") }
         // Flicked sideways: the keys move to that side for one thumb.
-        if case .clipboard = spec.kind, flick == .west || flick == .east { oneHand = flick == .west ? 1 : 2; return }
+        if case .arrow = spec.kind, flick == .west || flick == .east { oneHand = flick == .west ? 1 : 2; return }
         var keepBar = false
         defer { if !keepBar { showCompletions() }; updateArrowKey(); updateReturnKey() }
 

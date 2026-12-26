@@ -318,6 +318,12 @@ final class KeyView: UIView {
         // Room between this key's centre and the edge of the keyboard view in the flick direction.
         let room = u.dx > 0 ? parent.bounds.maxX - frame.midX : u.dx < 0 ? frame.midX : u.dy > 0 ? parent.bounds.maxY - frame.midY : frame.midY
         let near = alongU / 2 + gapU, far = min(near + alongU + 4, room), tip = alongU / 2 - 8, r: CGFloat = 10
+        // No room that way (a key at the keyboard's edge): the bubble sits on the key itself.
+        guard far - near > 24 else {
+            shape.path = UIBezierPath(roundedRect: frame, cornerRadius: r).cgPath
+            petalLabel(text, center: CGPoint(x: frame.midX, y: frame.midY), in: host)
+            return
+        }
         func pt(_ a: CGFloat, _ b: CGFloat) -> CGPoint {
             CGPoint(x: frame.midX + u.dx * a + v.dx * b, y: frame.midY + u.dy * a + v.dy * b)
         }
