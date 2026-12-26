@@ -201,6 +201,8 @@
 "clipboard.nothingToAdd" = "クリップボードから追加する内容を読めませんでした。ペーストを許可したか確認してください。";
 "settings.shortcut.install.clip" = "クリップボード用ショートカットを追加";
 "settings.shortcut.install.note.share" = "ボタンからできあがったショートカットを開きます。共有シートで「ショートカット」を選び、追加してください。追加するだけでどのアプリの共有シートにも出てきます。手順は自分で作る場合のものです。";
+"settings.shortcut.install.clipOpen" = "許可の確認が出ないクリップボード用ショートカットを追加";
+"settings.shortcut.install.note.clipOpen" = "上のショートカットが実行のたびに共有の許可を尋ねる場合はこちらを使ってください。アプリが前面に開いてクリップボードを直接読むので、その確認は出ません。iOS の設定 → IslandTray →「ほかのAppからペースト」を「許可」にすると、ペーストの確認も出なくなります。";
 "settings.shortcut.install.share" = "共有シート用ショートカットを追加";
 "settings.update.section" = "アップデート";
 "settings.update.current" = "バージョン";

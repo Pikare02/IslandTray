@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the two shortcuts the app offers to install, and signs them.
+"""Builds the shortcuts the app offers to install, and signs them.
 
 Run from the repository root:
 
@@ -151,7 +151,23 @@ def build():
         colour=946986751,
     )
 
-    return {"ClipboardToTray": clipboard, "ShareToTray": share}
+    # The same job with nothing handed over: the app is opened at a link and
+    # reads the clipboard itself. Shortcuts asks "allow sharing with
+    # IslandTray?" only when content flows into an action, and here none does,
+    # so the question that keeps coming back for ClipboardToTray cannot come
+    # up. The price is that the app comes to the front.
+    url_uuid = stable_uuid("ClipboardToTrayOpen.url")
+    opening = workflow(
+        [
+            action("is.workflow.actions.url", {"WFURLActionURL": "islandtray://clipboard-add"},
+                   action_uuid=url_uuid),
+            action("is.workflow.actions.openurl", {"WFInput": from_output(url_uuid, "URL")},
+                   action_uuid=stable_uuid("ClipboardToTrayOpen.open")),
+        ],
+        types=["NCWidget"], inputs=[], glyph=59511, colour=463140863,
+    )
+
+    return {"ClipboardToTray": clipboard, "ShareToTray": share, "ClipboardToTrayOpen": opening}
 
 
 def main():

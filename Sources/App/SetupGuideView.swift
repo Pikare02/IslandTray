@@ -159,6 +159,10 @@ struct SetupGuideView: View {
 
                 Section {
                     ShortcutLink("ClipboardToTray", title: L.s("settings.shortcut.install.clip"))
+                    ShortcutLink("ClipboardToTrayOpen", title: L.s("settings.shortcut.install.clipOpen"))
+                    Text(L.s("settings.shortcut.install.note.clipOpen"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     step(1, L.s("settings.shortcut.clip.1"))
                     step(2, L.s("settings.shortcut.clip.2"))
                     step(3, L.s("settings.shortcut.clip.3"))

@@ -201,6 +201,8 @@
 "clipboard.nothingToAdd" = "Nothing could be read from the clipboard. Check that pasting was allowed.";
 "settings.shortcut.install.clip" = "Add the clipboard shortcut";
 "settings.shortcut.install.note.share" = "The button opens a ready-made shortcut; tap Shortcuts in the sheet, then Add. It appears by itself in the share sheet of any app. The steps are for building it yourself.";
+"settings.shortcut.install.clipOpen" = "Add the clipboard shortcut that never asks";
+"settings.shortcut.install.note.clipOpen" = "Use this one if the shortcut above asks to allow sharing on every run. It opens the app, which reads the clipboard itself, so that question does not come up. Set iOS Settings → IslandTray → Paste from Other Apps to Allow and the paste question goes too.";
 "settings.shortcut.install.share" = "Add the share sheet shortcut";
 "settings.update.section" = "Updates";
 "settings.update.current" = "Version";

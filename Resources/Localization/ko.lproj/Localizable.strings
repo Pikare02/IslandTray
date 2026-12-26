@@ -201,6 +201,8 @@
 "clipboard.nothingToAdd" = "클립보드에서 추가할 내용을 읽지 못했습니다. 붙여넣기를 허용했는지 확인해 주세요.";
 "settings.shortcut.install.clip" = "클립보드용 단축어 추가";
 "settings.shortcut.install.note.share" = "버튼을 누르면 완성된 단축어가 열립니다. 공유 시트에서 '단축어'를 선택해 추가하세요. 추가하기만 하면 어느 앱의 공유 시트에도 나타납니다. 아래 과정은 직접 만들 때 참고용입니다.";
+"settings.shortcut.install.clipOpen" = "허용 창 없는 클립보드용 단축어 추가";
+"settings.shortcut.install.note.clipOpen" = "위 단축어가 실행할 때마다 공유를 허용할지 물어 오면 이쪽을 쓰세요. 앱이 앞으로 열려 클립보드를 직접 읽으므로 그 질문이 나오지 않습니다. iOS 설정 → IslandTray → '다른 앱에서 붙여넣기'를 '허용'으로 해 두면 붙여넣기 확인도 사라집니다.";
 "settings.shortcut.install.share" = "공유 시트용 단축어 추가";
 "settings.update.section" = "업데이트";
 "settings.update.current" = "버전";

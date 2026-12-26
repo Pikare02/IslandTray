@@ -122,7 +122,7 @@ unzip -p "$OUT" Payload/IslandTray.app/Info.plist | url_schemes - | grep -q '"is
   || { echo "$OUT's Info.plist is missing the islandtray URL scheme (CFBundleURLSchemes)" >&2; exit 1; }
 # The settings screen installs these; a build without them (v1.1.4 shipped
 # that way) leaves both install buttons dead.
-for SC in ClipboardToTray ShareToTray; do
+for SC in ClipboardToTray ClipboardToTrayOpen ShareToTray; do
   echo "$IPA_LIST" | grep -q "Payload/IslandTray.app/$SC.shortcut" \
     || { echo "$OUT is missing Payload/IslandTray.app/$SC.shortcut" >&2; exit 1; }
 done
