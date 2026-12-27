@@ -8,6 +8,20 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.30] — 2026-12-27
+
+### Fixed
+- Very fast typing still lost keys. A key is now typed the moment the next
+  one goes down, as on the stock keyboard, instead of when its finger lifts;
+  a second finger landing on a key that is still held (two thumbs on space,
+  a doubled letter) is a new press instead of being ignored; with slide
+  typing on, two thumbs on two keys are no longer taken for one slide; and a
+  quick tap the system takes away still counts.
+
+### Changed
+- The experimental wider touch area for likely letters also takes the gap
+  above and below the key.
+
 ## [1.13.29] — 2026-12-27
 
 ### Added
