@@ -8,6 +8,19 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.29] — 2026-12-27
+
+### Added
+- 두벌식: the keys the word being typed could go on with take a little of
+  their neighbours' touch area (experimental, off by default; Settings →
+  keyboard). Only touches at a border between two keys change hands.
+
+### Fixed
+- Fast typing felt stiff and could lose keys. Suggestions are now looked up
+  when the typing pauses instead of after every key; on 천지인 a touch in the
+  gap between two keys goes to the nearer key instead of nowhere; keys at the
+  screen's edge no longer wait for the system's edge swipe.
+
 ## [1.13.28] — 2026-12-27
 
 ### Changed
