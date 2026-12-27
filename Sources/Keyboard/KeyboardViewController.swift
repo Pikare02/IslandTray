@@ -797,7 +797,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
             }
         }
         for word in Swipe.common { words[word] = 0.25 }
-        for word in nextWord.complete("") { words[word] = 0.3 }   // what the user picked before
+        for word in nextWord.known { words[word] = 0.3 }   // everything the user has typed before
         let found = Swipe.decode(slidePath, centers: centers, unit: keyUnit, words: words)
         guard let best = found.first else { return true }
         commit()
