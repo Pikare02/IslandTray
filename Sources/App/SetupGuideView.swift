@@ -599,6 +599,7 @@ struct KeyboardSettingsSection: View {
     @AppStorage("keyboardCapsLock", store: TraySettings.store) private var capsLock = true
     @AppStorage("keyboardCapsLockHold", store: TraySettings.store) private var capsLockHold = true
     @AppStorage("keyboardSwipe", store: TraySettings.store) private var swipe = false
+    @AppStorage("keyboardAdaptive", store: TraySettings.store) private var adaptive = false
     @State private var tryText = ""
     @AppStorage("keyboardClipboardLastWrite", store: TraySettings.store) private var lastWrite = "–"
 
@@ -631,6 +632,8 @@ struct KeyboardSettingsSection: View {
                     .onChange(of: capsLockHold) { _, _ in KeyboardClipboard.publishSettings() }
                 Toggle(L.s("keyboard.settings.swipe"), isOn: $swipe)
                     .onChange(of: swipe) { _, _ in KeyboardClipboard.publishSettings() }
+                Toggle(L.s("keyboard.settings.adaptive"), isOn: $adaptive)
+                    .onChange(of: adaptive) { _, _ in KeyboardClipboard.publishSettings() }
                 level(L.s("keyboard.settings.haptic"), $hapticLevel)
                 level(L.s("keyboard.settings.sound"), $soundLevel)
                 ForEach(["all", "words", "hanja"], id: \.self) { ForgetButton(kind: $0) }

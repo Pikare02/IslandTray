@@ -277,6 +277,7 @@
 "keyboard.settings.capsLock" = "Shift 두 번 탭으로 Caps Lock";
 "keyboard.settings.capsLockHold" = "Shift 길게 눌러 Caps Lock";
 "keyboard.settings.swipe" = "두벌식에서 밀어서 단어 입력 (실험)";
+"keyboard.settings.adaptive" = "두벌식에서 다음에 올 글자의 터치 범위 넓히기 (실험)";
 "keyboard.settings.haptic" = "햅틱 세기";
 "keyboard.settings.sound" = "키 소리 크기";
 "keyboard.settings.forget.all" = "입력 이력 전체 지우기";

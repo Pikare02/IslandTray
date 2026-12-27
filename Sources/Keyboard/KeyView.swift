@@ -109,9 +109,12 @@ final class KeyView: UIView {
 
     /// How far touches count beyond the key's edge, so the gaps between narrow keys are not dead.
     var touchOutset = UIEdgeInsets.zero
+    /// Moves the border with the key on each side: out for a key likelier than that neighbour, in for a less likely one.
+    var lean: (left: CGFloat, right: CGFloat) = (0, 0)
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        bounds.inset(by: UIEdgeInsets(top: -touchOutset.top, left: -touchOutset.left, bottom: -touchOutset.bottom, right: -touchOutset.right)).contains(point)
+        bounds.inset(by: UIEdgeInsets(top: -touchOutset.top, left: -touchOutset.left - lean.left,
+                                      bottom: -touchOutset.bottom, right: -touchOutset.right - lean.right)).contains(point)
     }
 
     func setSymbol(_ name: String?) {

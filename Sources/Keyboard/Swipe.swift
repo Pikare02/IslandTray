@@ -14,19 +14,35 @@ enum Swipe {
     private static let finals = ["", "ㄱ", "ㄱ", "ㄱㅅ", "ㄴ", "ㄴㅈ", "ㄴㅎ", "ㄷ", "ㄹ", "ㄹㄱ", "ㄹㅁ", "ㄹㅂ", "ㄹㅅ", "ㄹㅌ", "ㄹㅍ", "ㄹㅎ",
                                  "ㅁ", "ㅂ", "ㅂㅅ", "ㅅ", "ㅅ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"]
 
-    /// The keys a finger passes to write `word`, a key pressed twice in a row counted once.
-    /// Nil when the word is not all Hangul syllables.
-    static func keys(_ word: String) -> [Character]? {
+    /// `text` as the keys that type it, in order: tense consonants as their plain key, compound
+    /// vowels and final clusters as two. Jamo not yet in a syllable pass through. Nil for anything else.
+    static func jamo(_ text: String) -> [Character]? {
         var out: [Character] = []
-        for scalar in word.unicodeScalars {
+        for scalar in text.unicodeScalars {
+            if (0x3131...0x3163).contains(scalar.value) { out.append(Character(scalar)); continue }
             guard (0xAC00...0xD7A3).contains(scalar.value) else { return nil }
             let s = Int(scalar.value - 0xAC00)
-            for key in [initials[s / 588]] + Array(medials[s % 588 / 28]) + Array(finals[s % 28]) where key != out.last {
-                out.append(key)
-            }
+            out += [initials[s / 588]] + Array(medials[s % 588 / 28]) + Array(finals[s % 28])
         }
         return out
     }
+
+    /// The keys a finger passes to write `word`, a key pressed twice in a row counted once.
+    /// Nil when the word is not all Hangul.
+    static func keys(_ word: String) -> [Character]? {
+        jamo(word).map { all in all.reduce(into: []) { if $1 != $0.last { $0.append($1) } } }
+    }
+
+    /// The keys that could come next: of the words that start with what is typed so far, the key
+    /// each one goes on with. Empty at the start of a word, where every key is as likely.
+    // ponytail: every word weighs the same and the hanja dictionary is left out (too many words to
+    // walk on every keystroke). A frequency list would make this a real prediction.
+    static func nextKeys(after typed: String, in words: [[Character]]) -> Set<Character> {
+        guard let head = jamo(typed), !head.isEmpty else { return [] }
+        return Set(words.lazy.filter { $0.count > head.count && $0.starts(with: head) }.map { $0[head.count] })
+    }
+
+    static let commonJamo = common.compactMap(jamo)
 
     /// The syllable ranges ("가" ..< "나") of words that start on `key`, tense consonants included.
     static func ranges(startingOn key: Character) -> [(String, String)] {

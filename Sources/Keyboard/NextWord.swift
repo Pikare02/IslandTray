@@ -40,6 +40,9 @@ struct NextWord {
         return next.sorted { $0.value > $1.value }.prefix(8).map(\.key)
     }
 
+    /// Every word typed before.
+    var known: [String] { Array((pairs[""] ?? [:]).keys) }
+
     /// Previously typed words that start with `prefix`, most used first.
     func complete(_ prefix: String) -> [String] {
         (pairs[""] ?? [:]).filter { $0.key.hasPrefix(prefix) && $0.key != prefix }

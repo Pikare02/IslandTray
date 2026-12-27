@@ -18,6 +18,13 @@ final class SwipeTests: XCTestCase {
         XCTAssertNil(Swipe.keys("abc"))
     }
 
+    func testNextKeysAreWhatTheStartedWordsGoOnWith() {
+        let words = ["안녕", "안전", "사람"].compactMap(Swipe.jamo)
+        XCTAssertEqual(Swipe.nextKeys(after: "안", in: words), ["ㄴ", "ㅈ"])
+        XCTAssertEqual(Swipe.nextKeys(after: "안ㄴ", in: words), ["ㅕ"])
+        XCTAssertTrue(Swipe.nextKeys(after: "", in: words).isEmpty)
+    }
+
     func testAPathThroughAWordsKeysFindsThatWord() {
         let words = Dictionary(uniqueKeysWithValues: Swipe.common.map { ($0, 0.0) }.uniqued())
         for word in ["안녕하세요", "감사합니다", "그리고", "사람", "오늘"] {
