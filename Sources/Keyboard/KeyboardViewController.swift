@@ -130,6 +130,8 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     private var shiftTime: TimeInterval = 0
     private let bar = CandidateBar()
     private let grid = CandidateGrid()
+    /// Landscape, the grid layouts: the candidates stand between the two halves of the keys, as on the stock ten-key.
+    private let side = CandidateGrid()
     private let expandButton = UIButton(type: .system)
     private var expanded = false
     private let clipboard = ClipboardPanel()
@@ -225,6 +227,13 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         if #available(iOS 26.0, *) { grid.topEdgeEffect.isHidden = true }
         grid.onPick = { [weak self] in self?.bar.onPick?($0) }
         view.addSubview(grid)
+        side.firstRowInset = 0
+        side.isHidden = true
+        side.backgroundColor = UIColor.label.withAlphaComponent(0.08)
+        side.layer.cornerRadius = 10
+        side.layer.cornerCurve = .continuous
+        side.onPick = { [weak self] in self?.bar.onPick?($0) }
+        view.addSubview(side)
         expandButton.tintColor = .label
         expandButton.isHidden = true
         expandButton.addAction(UIAction { [weak self] _ in
@@ -287,26 +296,31 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         buildKeys()
     }
 
+    /// The keyboard is wider than the screen's short side. The screen's own bounds do not say:
+    /// in an extension they can stay upright while the keyboard lies on its side.
     private var isLandscape: Bool {
         let b = UIScreen.main.bounds
-        return b.width > b.height
+        return view.bounds.width > min(b.width, b.height) + 1
     }
 
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
-        heightConstraint.constant = isLandscape ? 195 : 245
+        heightConstraint.constant = isLandscape ? 195 : 242
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         let land = isLandscape
         // The system already pads ~17pt above this view, so 36 lands the keys where stock puts them.
-        let barH: CGFloat = 36
         let rows = mode.isTwoSet
+        // Landscape, 천지인 and its kin: the function column at the left, the keys at the right at the
+        // width they have upright, the candidates in the room between. No bar over the keys.
+        let split = land && !rows
+        let barH: CGFloat = split ? 8 : 36   // split: no bar, only the margin stock leaves over the keys
         let gapX: CGFloat = 6, gapY: CGFloat = rows ? (land ? 6 : 11) : (land ? 5 : 7), bottom: CGFloat = 0
         let (padL, padR) = handPads
         let left = view.safeAreaInsets.left + 8 + padL, right = view.safeAreaInsets.right + 8 + padR
-        let w = (view.bounds.width - left - right - 4 * gapX) / 5
+        let w = split ? (view.bounds.width - left - right) * 0.1 : (view.bounds.width - left - right - 4 * gapX) / 5
         let h = (view.bounds.height - barH - bottom - 3 * gapY) / 4
         let chevronW: CGFloat = expandButton.isHidden ? 0 : 44
         bar.frame = CGRect(x: 0, y: 0, width: view.bounds.width - chevronW, height: barH)
@@ -328,10 +342,16 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
             if s.w > 0 {
                 kv.frame = CGRect(x: view.safeAreaInsets.left + padL + s.x * unit + gapX / 2, y: y, width: s.w * unit - gapX, height: h)
             } else {
-                kv.frame = CGRect(x: left + CGFloat(s.col) * (w + gapX), y: y, width: w,
+                let x = split && s.col > 0 ? view.bounds.width - right - CGFloat(5 - s.col) * (w + gapX) + gapX : left + CGFloat(s.col) * (w + gapX)
+                kv.frame = CGRect(x: x, y: y, width: w,
                                   height: h * CGFloat(s.rowSpan) + gapY * CGFloat(s.rowSpan - 1))
             }
         }
+        let covered = !clipboard.isHidden
+        side.isHidden = !split || covered
+        side.frame = CGRect(x: left + w + gapX, y: barH, width: view.bounds.width - left - right - 5 * (w + gapX), height: view.bounds.height - barH)
+        if split { bar.isHidden = true; expandButton.isHidden = true }
+        else if !expanded, !covered { bar.isHidden = false }
         // A touch in a gap goes to the nearer key, and one beside a short row to the key at its end.
         for kv in keyViews where kv.spec.w == 0 {
             // The grid layouts (천지인): half of each gap, and out to the edge in the outer columns.
@@ -516,6 +536,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         spaceAfterPick = space
         bar.show(items)
         grid.show(items)
+        side.show(items)
         expandButton.isHidden = items.isEmpty || !clipboard.isHidden
         setExpanded(false)
         view.setNeedsLayout()
