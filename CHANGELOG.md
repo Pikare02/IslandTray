@@ -8,6 +8,20 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.32] — 2026-12-27
+
+### Fixed
+- Keys still went missing at high speed. The system drops touches that land
+  on a keyboard's see-through pixels, so the gaps between the keys were dead
+  whatever the keys' own touch areas said: a fill too faint to see makes them
+  count. The system's edge swipes no longer hold back or take away touches on
+  the outer keys, and a typed key asks the host app about half as much.
+
+### Added
+- Diagnostic, to be removed: flicking ^_^ down types a record of the last 150
+  touches (down, up, cancelled, missed, time per key). Nothing is recorded in
+  password fields, and the record is cleared whenever the keyboard goes away.
+
 ## [1.13.31] — 2026-12-27
 
 ### Changed
