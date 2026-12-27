@@ -8,6 +8,19 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.33] — 2026-12-27
+
+### Changed
+- Landscape, 천지인 and its ABC and #123 pages: laid out as the stock ten-key
+  is, the function column at the left, the keys at the right, the candidates
+  in a list between them. No bar over the keys.
+- The keyboard is 3pt lower upright, which is where the stock ten-key stands.
+
+### Fixed
+- Landscape was never noticed, so the keyboard kept its upright height there
+  and covered more of the screen than it should. It is now 195pt high lying
+  down, in every layout.
+
 ## [1.13.32] — 2026-12-27
 
 ### Fixed
