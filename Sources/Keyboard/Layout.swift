@@ -123,7 +123,7 @@ enum Layout {
     }
 
     /// The ^_^ key in every layout. Up: hanja. Sideways: one-handed, towards that side.
-    private static let arrowFlicks: [Dir: String] = [.north: "漢字", .west: "keyboard.onehanded.left", .east: "keyboard.onehanded.right"]
+    private static let arrowFlicks: [Dir: String] = [.north: "漢字", .west: "keyboard.onehanded.left", .east: "keyboard.onehanded.right", .south: "LOG"]
 
     private static func jamo(_ tap: String, _ flicks: [Dir: String]) -> KeySpec {
         KeySpec(label: tap, kind: .text(taps: [tap], cycles: false), flicks: flicks)

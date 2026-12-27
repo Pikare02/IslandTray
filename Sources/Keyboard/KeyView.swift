@@ -30,6 +30,7 @@ protocol KeyHost: AnyObject {
     func keyDragged(_ spec: KeySpec, to point: CGPoint) -> Bool
     /// The finger lifted. True when it was a slide, which the host has dealt with.
     func keyDragEnded(_ spec: KeySpec) -> Bool
+    func trace(_ what: String)
 }
 
 final class KeyView: UIView {
@@ -166,6 +167,7 @@ final class KeyView: UIView {
         released = false
         touch = t
         began = CACurrentMediaTime()
+        host?.trace("↓" + spec.label)
         start = t.location(in: self)
         lastX = start.x
         lastY = start.y
@@ -234,6 +236,7 @@ final class KeyView: UIView {
     private func release() {
         guard !released else { return }
         released = true
+        host?.trace("↑" + spec.label)
         let flick = dir, wasTracking = tracking
         finish()
         if host?.keyDragEnded(spec) == true { return }
@@ -243,6 +246,7 @@ final class KeyView: UIView {
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard !released, let touch, touches.contains(touch) else { return }
         // A system gesture took the touch away. From a quick tap that is still a key press.
+        host?.trace("✕" + spec.label)
         if !tracking, CACurrentMediaTime() - began < 0.3 { return release() }
         released = true
         finish()

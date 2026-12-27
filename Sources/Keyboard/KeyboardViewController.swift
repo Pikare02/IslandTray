@@ -5,6 +5,13 @@ import UIKit
 /// Input view that lets the keyboard play the system key click.
 private final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
     var enableInputClicksWhenVisible: Bool { true }
+    var onMiss: ((CGPoint) -> Void)?
+
+    /// A touch no key took.
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesBegan(touches, with: event)
+        if let t = touches.first { onMiss?(t.location(in: self)) }
+    }
 }
 
 /// Horizontally scrolling candidates (emoticon suggestions).
@@ -198,6 +205,15 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         let v = KeyboardView(frame: .zero, inputViewStyle: .keyboard)
         v.allowsSelfSizing = true
         v.isMultipleTouchEnabled = true
+        // The system drops touches on a keyboard's see-through pixels before any view is asked: the
+        // gaps between the keys were dead whatever the keys' own touch areas said. A fill too faint
+        // to see makes them count.
+        let fill = UIView()
+        fill.backgroundColor = UIColor(white: 0.5, alpha: 0.02)
+        fill.isUserInteractionEnabled = false
+        fill.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        v.addSubview(fill)
+        v.onMiss = { [weak self] p in self?.trace(String(format: "miss(%.0f,%.0f)", p.x, p.y)) }
         view = v
     }
 
@@ -421,8 +437,13 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         enter?.accent = usable && proxy.returnKeyType != .default
     }
 
+    /// When a key was last typed here.
+    private var lastKey: CFTimeInterval = 0
+
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
+        // Our own key: everything below was just done in keyUp, and each line is a round trip to the host.
+        guard CACurrentMediaTime() - lastKey > 0.3 else { return }
         sync()
         updateReturnKey()
         updateArrowKey()
@@ -439,7 +460,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         heightConstraint.isActive = true
         // The system's edge-swipe recognizers hold back touches near the screen's sides and bottom
         // until they give up, which makes the outer keys answer late.
-        view.window?.gestureRecognizers?.forEach { $0.delaysTouchesBegan = false }
+        freeTouches()
     }
 
     // MARK: Composition
@@ -447,6 +468,9 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     /// Drop the composition if the text before the cursor no longer ends with it
     /// (cursor moved, field cleared, another app edited the text).
     private func sync() {
+        // Right after a key the host may not have caught up: its text would look wrong and a syllable
+        // in the making would be dropped. Mid-burst the composer is the one that knows.
+        guard CACurrentMediaTime() - lastKey > 0.3 else { return }
         if !composer.isEmpty, !(proxy.documentContextBeforeInput ?? "").hasSuffix(composer.text) {
             composer.reset()
         }
@@ -481,6 +505,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     private func backspace() {
         multiTap = nil
         sync()
+        defer { lastKey = CACurrentMediaTime() }
         if composer.isEmpty { proxy.deleteBackward() } else { compose { $0.deleteLast() } }
     }
 
@@ -554,14 +579,30 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         nextWord.learn(from: proxy.documentContextBeforeInput ?? "")
     }
 
+    /// The system's edge swipes sit on the views above this one. Left alone they hold a touch near
+    /// the screen's sides back until they give up on it, and take it away when they do not.
+    private func freeTouches() {
+        setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
+        var above: UIView? = view
+        while let v = above {
+            v.gestureRecognizers?.forEach { $0.delaysTouchesBegan = false; $0.delaysTouchesEnded = false; $0.cancelsTouchesInView = false }
+            above = v.superview
+        }
+    }
+
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { [.left, .right, .bottom] }
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        freeTouches()
+        traced.removeAll()
         settings = KeyboardClipboard.settings
         rereadClipboard()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        traced.removeAll()
         settings = KeyboardClipboard.settings  // a pending erase drops the history before it is saved
         nextWord.save()
     }
@@ -906,8 +947,21 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         repeatTimer = nil
     }
 
+    // ponytail: a record of the last touches, to see on a real device where a key goes missing.
+    // Typed into the text field by flicking ^_^ down. Remove once fast typing is settled.
+    private var traced: [String] = []
+    func trace(_ what: String) {
+        // It names the keys pressed: never in a password field, and gone when the keyboard goes away.
+        guard proxy.isSecureTextEntry != true else { return traced.removeAll() }
+        traced.append("\(Int(CACurrentMediaTime() * 1000) % 100_000)\(what)")
+        if traced.count > 150 { traced.removeFirst() }
+    }
+
     func keyUp(_ spec: KeySpec, flick: Dir?) {
         keyCancelled(spec)
+        if case .arrow = spec.kind, flick == .south { return proxy.insertText(traced.joined(separator: " ")) }
+        let started = CACurrentMediaTime()
+        defer { lastKey = CACurrentMediaTime(); trace(String(format: "=%.0fms", (lastKey - started) * 1000)) }
         if heldFired { heldFired = false; return }
         // Flicked up: the keyboard's settings, which live in the app.
         if case .clipboard = spec.kind, flick == .north { return openApp("keyboard-settings") }
