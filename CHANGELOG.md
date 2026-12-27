@@ -8,6 +8,13 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.31] — 2026-12-27
+
+### Changed
+- Slide typing knows more words with tense consonants (딱, 꼭, 빨리, 깨끗이,
+  쓰레기, 오른쪽 …; a tense consonant is slid over its plain key), and every
+  word typed before is a candidate, not only the five used most.
+
 ## [1.13.30] — 2026-12-27
 
 ### Fixed
