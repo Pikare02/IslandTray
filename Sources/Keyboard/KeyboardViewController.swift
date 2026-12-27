@@ -317,6 +317,13 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
             }
         }
         // A touch in a gap goes to the nearer key, and one beside a short row to the key at its end.
+        for kv in keyViews where kv.spec.w == 0 {
+            // The grid layouts (천지인): half of each gap, and out to the edge in the outer columns.
+            kv.touchOutset = UIEdgeInsets(top: kv.spec.row == 0 ? 0 : gapY / 2,
+                                          left: kv.spec.col == 0 ? kv.frame.minX - padL : gapX / 2,
+                                          bottom: gapY / 2,
+                                          right: kv.spec.col == 4 ? view.bounds.width - padR - kv.frame.maxX : gapX / 2)
+        }
         for kv in keyViews where kv.spec.w > 0 {
             let row = keyViews.filter { $0.spec.row == kv.spec.row }
             let before = row.filter { $0.frame.maxX <= kv.frame.minX }.map(\.frame.maxX).max()
@@ -375,6 +382,26 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         keyViews.first { if case .arrow = $0.spec.kind { return true } else { return false } }?.setCaption(caption)
     }
 
+    /// 두벌식: a key the word being typed could go on with takes 5pt from a neighbour it could not.
+    /// The middle of a key is always that key; only touches at a border change hands.
+    // ponytail: borders move sideways only, the rows being offset from each other.
+    private func updateLean() {
+        var likely: Set<Character> = []
+        if settings.adaptive, mode == .dubeol {
+            let word = String((proxy.documentContextBeforeInput ?? "").reversed().prefix { $0.isLetter }.reversed())
+            likely = Swipe.nextKeys(after: word, in: Swipe.commonJamo + nextWord.known.compactMap(Swipe.jamo))
+        }
+        let letters = keyViews.filter { if case .text = $0.spec.kind { return $0.spec.label.count == 1 } else { return false } }
+        for row in Set(letters.map(\.spec.row)) {
+            let keys = letters.filter { $0.spec.row == row }.sorted { $0.frame.minX < $1.frame.minX }
+            let on = keys.map { likely.contains($0.spec.label.first!) }
+            for (i, kv) in keys.enumerated() {
+                let pull = { (j: Int) -> CGFloat in keys.indices.contains(j) ? CGFloat((on[i] ? 5 : 0) - (on[j] ? 5 : 0)) : 0 }
+                kv.lean = (pull(i - 1), pull(i + 1))
+            }
+        }
+    }
+
     private func updateReturnKey() {
         let symbol: String
         switch proxy.returnKeyType {
@@ -395,6 +422,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         sync()
         updateReturnKey()
         updateArrowKey()
+        updateLean()
         // Suggestions for the old cursor position are stale once text is selected.
         if proxy.selectedText?.isEmpty == false { showCandidates([]) }
     }
@@ -405,6 +433,9 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         // re-adding it makes the system pick up the full height.
         heightConstraint.isActive = false
         heightConstraint.isActive = true
+        // The system's edge-swipe recognizers hold back touches near the screen's sides and bottom
+        // until they give up, which makes the outer keys answer late.
+        view.window?.gestureRecognizers?.forEach { $0.delaysTouchesBegan = false }
     }
 
     // MARK: Composition
@@ -450,6 +481,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     }
 
     private func showCandidates(_ items: [String], replacing count: Int = 0, space: Bool = false) {
+        completionsWork?.cancel()   // whatever is shown now is newer than a lookup still waiting
         replaceCount = count
         hanjaLearn = [:]
         spaceAfterPick = space
@@ -532,6 +564,16 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
 
     /// Word completion for the word being typed, from the system spelling dictionary.
     // ponytail: prefix completion only, no next-word prediction; that needs a language model.
+    /// Looking words up (spell checker, dictionaries) is too slow to sit between two keystrokes:
+    /// it waits for a pause in the typing, so the next touch is never stuck behind it.
+    private var completionsWork: DispatchWorkItem?
+    private func completionsSoon() {
+        completionsWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.showCompletions() }
+        completionsWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
+    }
+
     private func showCompletions() {
         let word = String((proxy.documentContextBeforeInput ?? "").reversed().prefix { $0.isLetter }.reversed())
         if word.isEmpty {
@@ -861,7 +903,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         // Flicked sideways: the keys move to that side for one thumb.
         if case .arrow = spec.kind, flick == .west || flick == .east { oneHand = flick == .west ? 1 : 2; return }
         var keepBar = false
-        defer { if !keepBar { showCompletions() }; updateArrowKey(); updateReturnKey() }
+        defer { if !keepBar { completionsSoon() }; updateArrowKey(); updateReturnKey(); updateLean() }
 
         if case .arrow = spec.kind, flick == .north {
             multiTap = nil
