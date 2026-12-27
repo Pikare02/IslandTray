@@ -54,6 +54,7 @@ final class KeyView: UIView {
         self.spec = spec
         self.isSelected = isSelected
         super.init(frame: .zero)
+        isMultipleTouchEnabled = true   // a second finger on the same key is a second press, see touchesBegan
         layer.cornerRadius = 10
         layer.cornerCurve = .continuous
 
@@ -111,10 +112,12 @@ final class KeyView: UIView {
     var touchOutset = UIEdgeInsets.zero
     /// Moves the border with the key on each side: out for a key likelier than that neighbour, in for a less likely one.
     var lean: (left: CGFloat, right: CGFloat) = (0, 0)
+    /// A likely key also takes the gap above and below it (it sits in front of its neighbours meanwhile).
+    var leanY: (top: CGFloat, bottom: CGFloat) = (0, 0)
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        bounds.inset(by: UIEdgeInsets(top: -touchOutset.top, left: -touchOutset.left - lean.left,
-                                      bottom: -touchOutset.bottom, right: -touchOutset.right - lean.right)).contains(point)
+        bounds.inset(by: UIEdgeInsets(top: -touchOutset.top - leanY.top, left: -touchOutset.left - lean.left,
+                                      bottom: -touchOutset.bottom - leanY.bottom, right: -touchOutset.right - lean.right)).contains(point)
     }
 
     func setSymbol(_ name: String?) {
@@ -146,8 +149,23 @@ final class KeyView: UIView {
         icon.alpha = blank ? 0 : 1
     }
 
+    /// The key under the finger that came down last. Fast typing overlaps: the next key goes down
+    /// before this one is let go, sometimes even comes up first. As on the stock keyboard, a key is
+    /// typed the moment another goes down, so nothing is lost or swapped.
+    private static weak var current: KeyView?
+    private var released = true
+    /// The finger this press belongs to. A second one landing on the same key (two thumbs on space,
+    /// a letter doubled) is a new press, not something to ignore.
+    private weak var touch: UITouch?
+    private var began: CFTimeInterval = 0
+
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let t = touches.first else { return }
+        Self.current?.release()
+        Self.current = self
+        released = false
+        touch = t
+        began = CACurrentMediaTime()
         start = t.location(in: self)
         lastX = start.x
         lastY = start.y
@@ -173,7 +191,7 @@ final class KeyView: UIView {
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let t = touches.first else { return }
+        guard !released, let t = touch, touches.contains(t) else { return }
         let p = t.location(in: self)
         lastX = p.x
         lastY = p.y
@@ -210,6 +228,12 @@ final class KeyView: UIView {
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if let touch, touches.contains(touch) { release() }
+    }
+
+    private func release() {
+        guard !released else { return }
+        released = true
         let flick = dir, wasTracking = tracking
         finish()
         if host?.keyDragEnded(spec) == true { return }
@@ -217,6 +241,10 @@ final class KeyView: UIView {
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard !released, let touch, touches.contains(touch) else { return }
+        // A system gesture took the touch away. From a quick tap that is still a key press.
+        if !tracking, CACurrentMediaTime() - began < 0.3 { return release() }
+        released = true
         finish()
         host?.keyCancelled(spec)
     }

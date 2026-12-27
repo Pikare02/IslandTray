@@ -384,7 +384,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
 
     /// 두벌식: a key the word being typed could go on with takes 5pt from a neighbour it could not.
     /// The middle of a key is always that key; only touches at a border change hands.
-    // ponytail: borders move sideways only, the rows being offset from each other.
+    /// Up and down it takes the whole gap between the rows, never a part of the key beyond it.
     private func updateLean() {
         var likely: Set<Character> = []
         if settings.adaptive, mode == .dubeol {
@@ -398,6 +398,10 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
             for (i, kv) in keys.enumerated() {
                 let pull = { (j: Int) -> CGFloat in keys.indices.contains(j) ? CGFloat((on[i] ? 5 : 0) - (on[j] ? 5 : 0)) : 0 }
                 kv.lean = (pull(i - 1), pull(i + 1))
+                // The top row keeps clear of the suggestions above it.
+                kv.leanY = on[i] ? (row == 0 ? 0 : KeyView.gap.height / 2, KeyView.gap.height / 2) : (0, 0)
+                // In front of the other keys, so that where two keys' areas now overlap this one is hit.
+                if on[i], let top = view.subviews.last(where: { $0 is KeyView }), top !== kv { view.insertSubview(kv, aboveSubview: top) }
             }
         }
     }
@@ -680,6 +684,8 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     // MARK: Slide typing
 
     private var slidePath: [CGPoint] = [], slideKeys: [Character] = [], slideLength: CGFloat = 0, sliding = false
+    /// The key the last finger came down on: the only one whose moves can become a slide.
+    private var slideOwner = ""
 
     private var keyUnit: CGFloat {
         (view.bounds.width - view.safeAreaInsets.left - view.safeAreaInsets.right - handPads.0 - handPads.1) / 10
@@ -716,7 +722,10 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     }
 
     func keyDragged(_ spec: KeySpec, to point: CGPoint) -> Bool {
-        guard settings.swipe, mode == .dubeol, case .text = spec.kind, let first = spec.label.first, jamoCenters[first] != nil else { return false }
+        // One finger's path only: two thumbs on two keys, their moves taken together, looked like a
+        // slide between the keys and both keys were lost.
+        guard settings.swipe, mode == .dubeol, spec.label == slideOwner, case .text = spec.kind,
+              let first = spec.label.first, jamoCenters[first] != nil else { return false }
         if slidePath.isEmpty { slidePath = [jamoCenters[first]!]; slideKeys = [first] }
         slideLength += hypot(point.x - slidePath[slidePath.count - 1].x, point.y - slidePath[slidePath.count - 1].y)
         slidePath.append(point)
@@ -777,6 +786,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
     }
 
     func keyDragEnded(_ spec: KeySpec) -> Bool {
+        guard spec.label == slideOwner else { return false }
         defer { slidePath = []; slideLength = 0; sliding = false }
         guard sliding else { return false }
         let centers = jamoCenters
@@ -802,6 +812,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         feedback(for: spec)
         heldFired = false
         slidePath = []; slideLength = 0; sliding = false
+        slideOwner = spec.label
         if case .backspace = spec.kind {
             backspace()
             repeatTimer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: false) { [weak self] _ in
