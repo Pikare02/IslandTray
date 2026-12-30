@@ -218,7 +218,7 @@ final class KeyView: UIView {
         }
         let dx = p.x - start.x, dy = p.y - start.y
         var new: Dir?
-        if max(abs(dx), abs(dy)) > 14 {
+        if max(abs(dx), abs(dy)) > 22 {   // a flick has to be meant: 14 fired on a finger that only rolled
             new = abs(dx) > abs(dy) ? (dx > 0 ? .east : .west) : (dy > 0 ? .south : .north)
             if spec.flicks[new!] == nil { new = nil }
         }
