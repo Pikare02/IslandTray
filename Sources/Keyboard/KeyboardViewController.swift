@@ -333,7 +333,7 @@ final class KeyboardViewController: UIInputViewController, KeyHost {
         // Row layouts: ten units across, each key inset by half a gap, as stock lays 두벌식 out.
         let unit = keyUnit
         handBack.isHidden = oneHand == 0 || padL + padR == 0
-        handBack.setImage(UIImage(systemName: oneHand == 1 ? "chevron.compact.left" : "chevron.compact.right",
+        handBack.setImage(UIImage(systemName: oneHand == 1 ? "chevron.compact.right" : "chevron.compact.left",
                                   withConfiguration: UIImage.SymbolConfiguration(pointSize: 44, weight: .regular)), for: .normal)
         handBack.frame = CGRect(x: oneHand == 1 ? view.bounds.width - padR : 0, y: barH, width: max(padL, padR), height: view.bounds.height - barH)
         for kv in keyViews {
