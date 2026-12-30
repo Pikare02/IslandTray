@@ -8,6 +8,12 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.35] — 2026-12-30
+
+### Fixed
+- The arrow beside the one-handed keyboard pointed at the keys; it points the
+  way the keyboard opens back out, as the stock one does.
+
 ## [1.13.34] — 2026-12-30
 
 ### Changed
