@@ -8,6 +8,12 @@ the app is used. The version is set once, in `project.yml`
 (`MARKETING_VERSION`), and each release is tagged `vX.Y.Z` with its `.ipa`
 files attached on GitHub.
 
+## [1.13.34] — 2026-12-30
+
+### Changed
+- A flick takes a clearer drag to fire (22pt, was 14pt), so a finger that only
+  rolls on a key types the key itself.
+
 ## [1.13.33] — 2026-12-27
 
 ### Changed
